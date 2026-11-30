@@ -46,7 +46,6 @@ klingende-werte-demo/
 └── vendor/twotone/  ← scales.js, applyEnvelope.js, num.js aus TwoTone (MIT, mit LICENSE)
 ```
 
-`klanglabor/` (Strudel, nur lokal) steht in `.gitignore` und gehört nicht zur Demo.
 `vergleich/` enthält Charis' private TwoTone-Spuren aus dem Selbstexperiment – steht in `.gitignore`, **nie committen**.
 
 Bibliotheken: p5.js (1.x) und Tone.js (aktuelle Version), beide per CDN. Keine weiteren Abhängigkeiten ohne Rückfrage.
@@ -152,7 +151,7 @@ Gestaltung: Bildsprache des Figma-Prototyps und des Films aus dem Selbstexperime
 - **Ruhesäulen** eines Tages erscheinen, wenn dieser Tag erreicht ist.
 - **Keine Kreise an der Spitze** (Entscheidung 30.11.2026): Die Bänder enden an der Spitze mit demselben runden Abschluss wie sonst auch. Nur die Linien zeigen den Verlauf.
 - **Pause** hält Bild und Klang zusammen an. **Am Ende** stoppt die Wiedergabe, das Bild bleibt so stehen, wie es beim Mitfahren aussieht (siehe «Bild fährt mit»). «Abspielen» beginnt dann von vorne mit leerem Raster.
-- **Bewegung aus** (Schalter «Bewegung» neben «Abspielen»; Startwert folgt `prefers-reduced-motion`): Das ganze Bild ist sofort sichtbar. Welcher Tag gerade klingt, zeigen eine feine senkrechte Linie in Textfarbe durch die Mitte dieses Tages und seine fett hervorgehobene Beschriftung (in der Übersicht ist nur dieses eine Tageskürzel sichtbar, «Woche 1» … bleibt darunter). Beides springt tageweise mit dem Klang, bleibt in der Pause stehen und verschwindet am Ende.
+- **Bewegung aus** (Schalter «Bewegung»; Startwert folgt `prefers-reduced-motion`, jederzeit umschaltbar): Das ganze Bild ist sofort sichtbar. Welcher Tag gerade klingt, zeigen eine feine senkrechte Linie in Textfarbe durch die Mitte dieses Tages und seine fett hervorgehobene Beschriftung (in der Übersicht ist nur dieses eine Tageskürzel sichtbar, «Woche 1» … bleibt darunter). Beides springt tageweise mit dem Klang, bleibt in der Pause stehen und verschwindet am Ende.
 - Zustand in `sound.js` (`window.klang.zustand()`): `gestartet` (seit dem Laden schon abgespielt), `fertig` (am Ende angekommen). p5 zeichnet nur, solange der Klang läuft (`loop`), sonst einmal (`redraw`).
 
 **Bild fährt mit wie im Film (Ergänzung zu Schritt 3, `sketch.js`):**
@@ -191,7 +190,7 @@ Instrumente: Klavier, Violine, Trompete, Kontrabass. Die Beispieldaten zeigen al
 - **Fehlender Wert:** Pause.
 - **Instrumente:** Klavier = Salamander (CC BY 3.0, Urheber in `SAMPLES.md` und auf der Seite), Trompete und Kontrabass (gezupft) = VSCO 2 CE (CC0). Violine ist noch nicht eingebunden. Herkunft und Bearbeitung in `SAMPLES.md`.
 - **Achtung Benennung:** VSCO zählt Oktaven eine tiefer als üblich (VSCO «C3» klingt C4). Unsere Dateinamen sind die klingende Tonhöhe (C4 = mittleres C). TwoTone liest die VSCO-Namen wörtlich – dort klingt die Trompete eine Oktave höher als berechnet.
-- **Vergleichsschalter «Oktaven wie TwoTone»** (nur für die Entwicklung, vor den Tests entfernen): aus = wie in den Einstellungen; an = so, wie TwoTone tatsächlich klingt. TwoTone schiebt die Startoktave nach unten, wenn Startoktave + Umfang über das Instrument hinausreicht, und bei der Trompete kommt der Benennungsversatz dazu. Ergebnis für die Beispieldaten: Schwindel unverändert, Muskeltonus eine Oktave tiefer, Gefühlsstörung eine Oktave höher, Klavier unverändert. Den TwoTone-Bass (patcharena, uneinheitlich benannt) bildet der Schalter nicht nach.
+- **Oktaven:** genau wie in den Symptom-Einstellungen (Startoktave, Umfang) – so von Charis gehört und für gut befunden (30.11.2026). Der Vergleichsschalter «Oktaven wie TwoTone» und der WAV-Export sind entfernt (Schritt 6).
 - **Code aus TwoTone:** nur `scales.js`, `applyEnvelope.js` und `num.js` aus `src/soundq` (MIT, © 2019 Datavized) – in `vendor/twotone/` mit Hinweis und LICENSE. Der übrige TwoTone-Code steht unter MPL 2.0 und wird nicht kopiert; Rechenwege sind in eigenen Worten nachgebaut.
 
 ## Bedienung
@@ -208,9 +207,11 @@ Zwei Modi, oben umschaltbar:
 Bedienelemente (immer sichtbar, gross):
 
 - **Abspielen / Pause** (auch Leertaste)
-- **Klang an / aus** – Bild läuft weiter ohne Ton
-- **Bewegung an / aus** – ohne Bewegung zeigt die Demo das ruhende Gesamtbild; eine feine Linie und die fette Tagesbeschriftung springen tageweise. Startwert folgt `prefers-reduced-motion`. *(umgesetzt in Schritt 3)*
-- **Von vorne**
+- **Von vorne** – zurück an den Anfang und gleich abspielen (auch aus der Pause oder vom Ende)
+- **Klang an / aus** – schaltet nur den Ausgang stumm; Transport und Bild laufen im gleichen Tempo weiter. Ohne Klang wartet «Abspielen» nicht auf das Laden der Samples.
+- **Bewegung an / aus** – ohne Bewegung zeigt die Demo das ruhende Gesamtbild; eine feine Linie und die fette Tagesbeschriftung springen tageweise. Startwert folgt `prefers-reduced-motion`, lässt sich aber jederzeit umschalten: Wer «Bewegung reduzieren» auf dem Handy eingeschaltet hat, kann den Film trotzdem mitfahren lassen.
+
+Umsetzung (Schritt 6): Alle vier sind `<button>` mit Text (nicht nur Symbole), mindestens 48 px hoch, Schrift 18 px. «Abspielen/Pause» wechselt die Aufschrift (darum kein `aria-pressed`). «Klang» und «Bewegung» sind Schalter (`role="switch"`, `aria-checked`): Der Name bleibt gleich, «an»/«aus» steht sichtbar daneben (für Screenreader `aria-hidden`, der Zustand kommt aus `aria-checked`), dazu eine kleine Schalter-Spur. Fokus: 3 px dunkler Rahmen mit Abstand. Leertaste spielt/pausiert, ausser ein Knopf hat den Fokus – dann drückt sie diesen Knopf, wie Tastatur-Nutzende es erwarten.
 
 ## Barrierefreiheit (WCAG 2.2 AA)
 
@@ -223,11 +224,11 @@ Bedienelemente (immer sichtbar, gross):
 ## Schritte
 
 1. **Gerüst:** Ordner, `index.html`, Bibliotheken laden, Beispielwoche, ruhendes Bild der Symptome zeichnen.
-2. **Klang:** ein Instrument pro Symptom, Tonleiter-Quantisierung (Tonleitern als Halbtonschritte aus TwoTones `scales.js`, keine Zusatzbibliothek), eine Woche abspielen. *Umgesetzt:* `sound.js`, Abspielen/Pause (auch Leertaste), 1 Tag = 1 s, nach dem letzten Tag zurück an den Anfang. Klang an TwoTone angeglichen (siehe «Klang wie TwoTone»). Vorübergehend: Knopf «Als WAV speichern» (`wav-export.js`) zum Vergleich – vor den Tests entfernen. Offen: Violine, «Klang an/aus», «Von vorne».
-3. **Synchron:** `Tone.Transport` steuert, p5 zeichnet nach der Transport-Zeit. *Umgesetzt:* Das Bild entsteht beim Abspielen (siehe «Bild entsteht mit dem Klang»), Schalter «Bewegung». Offen: «Klang an/aus», «Von vorne» (Schritt 6).
+2. **Klang:** ein Instrument pro Symptom, Tonleiter-Quantisierung (Tonleitern als Halbtonschritte aus TwoTones `scales.js`, keine Zusatzbibliothek), eine Woche abspielen. *Umgesetzt:* `sound.js`, Abspielen/Pause (auch Leertaste), 1 Tag = 1 s, nach dem letzten Tag zurück an den Anfang. Klang an TwoTone angeglichen (siehe «Klang wie TwoTone»). Offen: Violine.
+3. **Synchron:** `Tone.Transport` steuert, p5 zeichnet nach der Transport-Zeit. *Umgesetzt:* Das Bild entsteht beim Abspielen (siehe «Bild entsteht mit dem Klang»), Schalter «Bewegung».
 4. **Zeichen-Ebene (nur Bild):** Beschwerden, Ereignisse, Medikamente, Ruhezeiten. *Umgesetzt:* siehe «Zeichen»; Medikamente in den Beispieldaten: Basistherapie an jedem eingetragenen Tag, Vitamine an etwa der Hälfte der Tage, Schmerzmittel an einzelnen Kopfschmerz-Tagen, Kortison nur kurz in Woche 3 (Mi–Fr).
 5. **Selbst setzen:** Symptome wählen, Regler, Tages-Auswahl, Farb- und Instrumentwahl, «Mehr Klang-Einstellungen».
-6. **Abschaltbar und barrierefrei:** Klang aus, Bewegung aus, Tastatur, Kontraste prüfen.
+6. **Abschaltbar und barrierefrei:** Klang aus, Bewegung aus, Tastatur, Kontraste prüfen. *Umgesetzt:* siehe «Bedienung». Text überall mindestens 16 px; Kontraste: Text #1F1F1F auf Weiss 16 : 1, leiser Text #555555 7,5 : 1, Knopfrahmen #1F1F1F. Aufgeräumt: Vergleichsschalter «Oktaven wie TwoTone», Knopf «Als WAV speichern» und `wav-export.js` entfernt; `klanglabor/` gelöscht und aus `.gitignore` genommen (`vergleich/` bleibt ignoriert).
 7. **Veröffentlichen:** GitHub Pages, Link in Figma (Filmbild auf dem Film-Screen) und QR-Code im Dossier (Vorarbeiten, S. 12).
 
 Nach jedem Schritt: im Browser prüfen, kurz festhalten, was offen ist.

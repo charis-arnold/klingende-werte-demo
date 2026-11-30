@@ -14,15 +14,20 @@
   </header>
 
   <main>
-    <div class="bedienung">
-      <button id="abspielen" class="knopf-haupt" type="button" aria-pressed="false">
+    <!-- Bedienung: grosse Knöpfe mit Text. Leertaste = Abspielen/Pause. -->
+    <div class="bedienung" role="group" aria-label="Wiedergabe">
+      <button id="abspielen" class="knopf-haupt" type="button">
         <span class="knopf-symbol" aria-hidden="true"></span>
         <span id="abspielen-text">Abspielen</span>
       </button>
-      <label class="schalter">
-        <input type="checkbox" id="bewegung" checked>
-        Bewegung
-      </label>
+      <button id="von-vorne" class="knopf" type="button">Von vorne</button>
+      <!-- Schalter: Name bleibt gleich, Zustand über aria-checked; «an/aus» nur sichtbar -->
+      <button id="klang" class="knopf schalter" type="button" role="switch" aria-checked="true">
+        Klang <span class="schalter-zustand" aria-hidden="true">an</span>
+      </button>
+      <button id="bewegung" class="knopf schalter" type="button" role="switch" aria-checked="true">
+        Bewegung <span class="schalter-zustand" aria-hidden="true">an</span>
+      </button>
       <p id="klang-status" class="klang-status" role="status" aria-live="polite"></p>
     </div>
 
@@ -31,14 +36,6 @@
       <ol id="tage" class="tage" aria-hidden="true"></ol>
       <figcaption id="legende" class="legende"></figcaption>
     </figure>
-
-    <!-- Nur zum Vergleichen mit TwoTone während der Entwicklung, vor den Tests entfernen -->
-    <label class="schalter">
-      <input type="checkbox" id="wie-twotone">
-      Vergleich: Oktaven wie TwoTone
-    </label>
-    <!-- Vorübergehend: Spuren zum Vergleich mit TwoTone speichern, vor den Tests entfernen -->
-    <button id="wav-speichern" class="knopf-neben" type="button">Als WAV speichern</button>
   </main>
 
   <footer class="fuss">
@@ -55,6 +52,5 @@
   <script src="data.js"></script>
   <script src="sketch.js"></script>
   <script type="module" src="sound.js"></script>
-  <script type="module" src="wav-export.js"></script>
 </body>
 </html>

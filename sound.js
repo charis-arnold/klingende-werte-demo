@@ -36,7 +36,6 @@ const TONLEITERN = {
 
 // Instrumente. Dateinamen = klingende Tonhöhe (C4 = mittleres C), siehe SAMPLES.md.
 // release / maxAmplitude / gain wie in TwoTone (samplerInstruments.js), ausser wo vermerkt.
-// "twotone" beschreibt nur den Vergleichsschalter (siehe oktavenWieTwoTone).
 const INSTRUMENTE = {
   klavier: {
     ordner: "samples/klavier",
@@ -46,18 +45,14 @@ const INSTRUMENTE = {
     gain: 0.5,
     // Mono aus dem rechten Kanal: Die Salamander-Samples sind mit zwei Mikrofonen im Abstand
     // aufgenommen; die Summe beider Kanäle löscht sich teils aus (C5 −8 dB).
-    mono: "rechts",
-    twotone: { minOktave: 0, maxOktave: 7, namensVersatz: 0 }
+    mono: "rechts"
   },
   trompete: {
     ordner: "samples/trompete",
     toene: ["F3", "A3", "C4", "Ds4", "G4", "As4", "D5"],
     release: 0.1,
     maxAmplitude: 0.3986937999725342,
-    gain: 1,
-    // TwoTone liest die VSCO-Dateinamen wörtlich; VSCO zählt aber eine Oktave tiefer.
-    // Darum klingt die Trompete in TwoTone eine Oktave höher als berechnet.
-    twotone: { minOktave: 2, maxOktave: 4, namensVersatz: 12 }
+    gain: 1
   },
   kontrabass: {
     ordner: "samples/kontrabass",
@@ -68,9 +63,7 @@ const INSTRUMENTE = {
     // Näher am dunklen, kurzen TwoTone-Bass: Summe beider Kanäle, Tiefpass, zusätzliches Abklingen
     mono: "summe",
     tiefpass: 500,                       // Hz
-    abklingen: { db: -11, nach: 1 },     // zusätzlich zum natürlichen Abklingen → gesamt etwa −35 dB nach 1 s
-    // TwoTone-Bass (patcharena) ist uneinheitlich benannt – nicht nachbildbar, darum kein Versatz.
-    twotone: { minOktave: 0, maxOktave: 3, namensVersatz: 0 }
+    abklingen: { db: -11, nach: 1 }      // zusätzlich zum natürlichen Abklingen → gesamt etwa −35 dB nach 1 s
   }
 };
 INSTRUMENTE.bass = INSTRUMENTE.kontrabass;   // alter Name
@@ -81,30 +74,11 @@ function stufeVonWert(wert) {
   return Math.min(STUFEN - 1, Math.floor(wert * STUFEN));   // 0 … 5, wie im Bild
 }
 
-// Vergleichsschalter: so, wie TwoTone tatsächlich klingt.
-// 1. TwoTone schiebt beim Abspielen die Startoktave nach unten, wenn Startoktave + Umfang
-//    über die oberste Oktave des Instruments reicht (scale/index.js, update()).
-// 2. Danach der Versatz durch die Sample-Benennung (nur Trompete).
-function oktavenWieTwoTone(symptom, instrument) {
-  const { minOktave, maxOktave, namensVersatz } = instrument.twotone;
-  let start = symptom.startoktave;
-  if (start + symptom.umfang > maxOktave) {
-    start = Math.max(minOktave, maxOktave - symptom.umfang);
-  }
-  start = Math.max(minOktave, Math.min(maxOktave, start));
-  const umfang = Math.min(symptom.umfang, 1 + maxOktave - start);
-  return { start, umfang, versatz: namensVersatz };
-}
-
 // Wert 0–1 → MIDI-Note der klingenden Tonhöhe. null = Pause.
 function noteFuer(symptom, wert) {
   if (wert === null || wert === undefined) return null;
-  const instrument = INSTRUMENTE[symptom.instrument];
-  let { startoktave: start, umfang } = symptom;
-  let versatz = 0;
-  if (zustand.wieTwoTone && instrument) {
-    ({ start, umfang, versatz } = oktavenWieTwoTone(symptom, instrument));
-  }
+  // Oktaven genau wie in data.js eingestellt (Startoktave, Umfang)
+  const { startoktave: start, umfang } = symptom;
   // Wie TwoTone: note = round(wert × (scaleRange − 1)), scaleRange = Oktaven × 7 + 1.
   // Nur ist "wert" hier die feste Stufe (0, 1/5 … 1) statt Min–Max der Spalte.
   const scaleRange = umfang * 7 + 1;
@@ -112,7 +86,7 @@ function noteFuer(symptom, wert) {
   const tonstufe = Math.round(stufenwert * (scaleRange - 1));
   const modus = TONLEITERN[symptom.tonleiter.toLowerCase()] || symptom.tonleiter;
   const frequenz = getKeyNoteFrequency(tonstufe, symptom.tonart, modus, start);
-  return Math.round(69 + 12 * Math.log2(frequenz / 440)) + versatz;
+  return Math.round(69 + 12 * Math.log2(frequenz / 440));
 }
 
 // ---------- Laden ----------
@@ -164,8 +138,8 @@ function kanalFuer(symptom) {
 
 const aktiveToene = new Set();
 
-// ausgang: wohin der Ton geht (Standard: Kanal des Symptoms; für den WAV-Export ein eigener)
-function anschlagen(symptom, midi, zeit, haltedauer, ausgang = kanalFuer(symptom)) {
+function anschlagen(symptom, midi, zeit, haltedauer) {
+  const ausgang = kanalFuer(symptom);
   const inst = INSTRUMENTE[symptom.instrument];
   const tabelle = tabellen[symptom.instrument];
   if (!tabelle) return;
@@ -270,7 +244,8 @@ transport.schedule(zeit => {
 
 // gestartet: seit dem Laden schon einmal abgespielt (vorher zeigt das Bild nur das Raster)
 // fertig: am Ende angekommen (das Bild bleibt ganz stehen)
-const zustand = { laeuft: false, geladen: false, wieTwoTone: false, gestartet: false, fertig: false };
+// klangAn: «Klang aus» schaltet nur den Ausgang stumm – Transport und Bild laufen im gleichen Tempo weiter
+const zustand = { laeuft: false, geladen: false, gestartet: false, fertig: false, klangAn: true };
 const beobachter = new Set();
 
 function zustandSetzen(neu) {
@@ -281,7 +256,7 @@ function zustandSetzen(neu) {
 async function abspielen() {
   if (zustand.laeuft) return;
   await Tone.start();   // Ton erst nach Klick (Browser-Regel)
-  if (!zustand.geladen) {
+  if (!zustand.geladen && zustand.klangAn) {   // ohne Klang muss niemand auf die Samples warten
     zustandSetzen({ laedt: true });
     await bereit;
   }
@@ -307,30 +282,44 @@ function umschalten() {
   return zustand.laeuft ? pause() : abspielen();
 }
 
+// Von vorne: zurück an den Anfang und gleich abspielen (auch aus der Pause oder vom Ende)
+async function vonVorne() {
+  transport.stop();
+  verstummen();
+  zustandSetzen({ laeuft: false, fertig: false });
+  await abspielen();
+}
+
+function klangSetzen(an) {
+  Tone.getDestination().mute = !an;
+  zustandSetzen({ klangAn: an });
+}
+
 const bereit = alleLaden().then(() => zustandSetzen({ geladen: true }));
 
 // ---------- Bedienung ----------
 
 const knopf = document.getElementById("abspielen");
 const knopfText = document.getElementById("abspielen-text");
-const schalterTwoTone = document.getElementById("wie-twotone");
+const knopfVonVorne = document.getElementById("von-vorne");
+const schalterKlang = document.getElementById("klang");
 const status = document.getElementById("klang-status");
 
+// Der Abspielknopf heisst je nach Zustand «Abspielen» oder «Pause» (darum kein aria-pressed)
 beobachter.add(z => {
   knopfText.textContent = z.laeuft ? "Pause" : "Abspielen";
-  knopf.setAttribute("aria-pressed", z.laeuft ? "true" : "false");
   knopf.classList.toggle("laeuft", z.laeuft);
   status.textContent = z.laedt && !z.geladen ? "Klänge werden geladen …" : "";
+  schalterKlang.setAttribute("aria-checked", z.klangAn ? "true" : "false");
+  schalterKlang.querySelector(".schalter-zustand").textContent = z.klangAn ? "an" : "aus";
 });
 
 knopf.addEventListener("click", umschalten);
-
-schalterTwoTone.checked = false;
-schalterTwoTone.addEventListener("change", () => {
-  zustandSetzen({ wieTwoTone: schalterTwoTone.checked });   // gilt ab dem nächsten Tag
-});
+knopfVonVorne.addEventListener("click", vonVorne);
+schalterKlang.addEventListener("click", () => klangSetzen(!zustand.klangAn));
 
 // Leertaste = Abspielen/Pause, ausser auf Bedienelementen, die die Leertaste selbst nutzen
+// (ein Knopf mit Fokus wird mit der Leertaste gedrückt – so erwarten es Tastatur-Nutzende)
 document.addEventListener("keydown", e => {
   if (e.code !== "Space" || e.repeat) return;
   const ziel = e.target;
@@ -344,12 +333,9 @@ bereit.catch(e => {
   console.error(e);
 });
 
-// Für den vorübergehenden WAV-Export (wav-export.js)
-export { noteFuer, anschlagen, bereit, SEKUNDEN_PRO_TAG };
-
 // Für sketch.js: Das Bild folgt der Transport-Zeit
 window.klang = {
-  abspielen, pause, umschalten, transport,
+  abspielen, pause, umschalten, vonVorne, transport,
   sekundenProTag: SEKUNDEN_PRO_TAG,
   zustand: () => ({ ...zustand }),
   beobachten: f => beobachter.add(f)

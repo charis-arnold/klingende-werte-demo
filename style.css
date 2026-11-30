@@ -175,11 +175,6 @@ h1 {
   background: transparent;
 }
 
-.bedienung .schalter {
-  margin-bottom: 0;
-  color: var(--text);
-}
-
 .klang-status {
   margin: 0;
   color: var(--text-leise);
@@ -189,39 +184,75 @@ h1 {
   display: none;
 }
 
-.schalter {
+/* Weitere Knöpfe: gleich hoch wie der Hauptknopf, mit Text */
+.knopf {
   display: inline-flex;
   align-items: center;
-  gap: 12px;
-  min-height: 44px;
-  margin-bottom: 24px;
-  color: var(--text-leise);
-  cursor: pointer;
-}
-
-.schalter input {
-  width: 24px;
-  height: 24px;
-  margin: 0;
-  accent-color: var(--text);
-}
-
-.knopf-neben {
+  gap: 10px;
   min-width: 44px;
-  min-height: 44px;
-  margin: 0 0 24px 16px;
-  padding: 8px 16px;
+  min-height: 48px;
+  padding: 8px 18px;
   border: 2px solid var(--text);
-  border-radius: 22px;
+  border-radius: 24px;
   background: var(--hintergrund);
   color: var(--text);
   font: inherit;
+  font-size: 1.125rem;
   cursor: pointer;
 }
 
-.knopf-neben:disabled {
-  opacity: 0.6;
-  cursor: wait;
+.knopf:hover {
+  background: #F0F0F0;    /* Text darauf 15 : 1 */
+}
+
+/* Schalter (role="switch"): kleine Spur vor dem Text zeigt an/aus zusätzlich zur Aufschrift */
+.schalter::before {
+  content: "";
+  flex: none;
+  width: 30px;
+  height: 18px;
+  border: 2px solid var(--text);
+  border-radius: 9px;
+  background:
+    radial-gradient(circle at 7px 50%, var(--text) 4px, transparent 4.5px);
+}
+
+.schalter[aria-checked="true"]::before {
+  background:
+    radial-gradient(circle at 19px 50%, var(--hintergrund) 4px, transparent 4.5px),
+    var(--text);
+}
+
+.schalter-zustand {
+  font-weight: 600;
+}
+
+/* Schmales Handy: Knöpfe kompakter, damit «Klang» und «Bewegung» nebeneinander passen.
+   Schrift bleibt 16 px, Höhe 48 px. */
+@media (max-width: 599px) {
+  .bedienung {
+    gap: 10px 8px;
+  }
+
+  .knopf-haupt,
+  .knopf {
+    gap: 8px;
+    padding: 8px 14px;
+    font-size: 1rem;
+  }
+
+  .schalter::before {
+    width: 26px;
+    height: 16px;
+    background:
+      radial-gradient(circle at 6px 50%, var(--text) 3.5px, transparent 4px);
+  }
+
+  .schalter[aria-checked="true"]::before {
+    background:
+      radial-gradient(circle at 16px 50%, var(--hintergrund) 3.5px, transparent 4px),
+      var(--text);
+  }
 }
 
 .fuss {

@@ -100,13 +100,19 @@ function setup() {
   klangVerbinden();
 }
 
-// Bewegung an/aus – Startwert folgt prefers-reduced-motion
+// Bewegung an/aus – Startwert folgt prefers-reduced-motion, lässt sich aber jederzeit
+// umschalten (wer «Bewegung reduzieren» eingeschaltet hat, kann den Film trotzdem mitfahren lassen)
 function bewegungEinrichten() {
   const schalter = document.getElementById("bewegung");
+  const anzeigen = () => {
+    schalter.setAttribute("aria-checked", bewegung ? "true" : "false");
+    schalter.querySelector(".schalter-zustand").textContent = bewegung ? "an" : "aus";
+  };
   bewegung = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  schalter.checked = bewegung;
-  schalter.addEventListener("change", () => {
-    bewegung = schalter.checked;
+  anzeigen();
+  schalter.addEventListener("click", () => {
+    bewegung = !bewegung;
+    anzeigen();
     redraw();
   });
 }
