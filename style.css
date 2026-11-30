@@ -57,13 +57,30 @@ h1 {
 }
 
 .tage {
-  display: grid;
-  grid-template-columns: repeat(7, 1fr);
+  position: relative;
+  height: 3rem;          /* zwei Zeilen: Tage, darunter Wochen */
   margin: 4px 0 0;
+  padding: 0;
+  overflow: hidden;      /* Beschriftungen fahren mit und verschwinden am Rand */
   list-style: none;
   color: var(--text-leise);
   font-size: 1rem;
-  text-align: center;
+  line-height: 1.5rem;
+}
+
+.tage li {
+  position: absolute;
+  left: 0;
+  white-space: nowrap;
+  will-change: transform;
+}
+
+.tage .tag {
+  top: 0;
+}
+
+.tage .woche {
+  top: 1.5rem;
 }
 
 .legende {

@@ -1,4 +1,4 @@
-// sketch.js – p5.js: ruhendes Bild der Woche
+// sketch.js – p5.js: Bild des Verlaufs, fährt beim Abspielen mit
 // Raster wie im Selbstexperiment (siehe CLAUDE.md, «Raster»):
 //   X-Achse: Tage
 //   primäre Y-Achse: 6 Stufen der Symptome
@@ -10,6 +10,19 @@
 //   Vor dem ersten Abspielen: nur das Raster. Am Ende bleibt das ganze Bild stehen.
 //   Bewegung aus (Startwert: prefers-reduced-motion): ganzes Bild sofort,
 //   nur die Kreise springen tageweise mit dem Klang.
+//
+// Bild fährt mit wie im Film: Sichtbar ist ein Ausschnitt von Tagen; die Spitze mit den
+// Kreisen bleibt an einer festen Stelle (spitzePosition), das Bild gleitet stetig nach links.
+// Am Ende zoomt es sanft auf die Übersicht aller Tage heraus und bleibt so stehen.
+
+// Stelle der Spitze (Kreise) beim Mitfahren, als Anteil der Bildbreite (0 = links, 1 = rechts)
+let spitzePosition = 2 / 3;
+
+// Sichtbare Tage beim Mitfahren: auf dem Handy etwa eine Woche, auf grossen Bildschirmen zwei
+const SICHTBARE_TAGE = { handy: 7, gross: 14, grenzeBreite: 700 };
+
+// Herauszoomen auf die Übersicht am Ende (Millisekunden)
+const ZOOM_DAUER = 1800;
 
 const STUFEN = 6;
 
@@ -40,6 +53,7 @@ const BILD = {
 let leinwand;
 let ebenenSpeicher = null;
 let bewegung = true;   // Bewegung an/aus, Startwert in setup() nach prefers-reduced-motion
+let zoomBeginn = null;  // millis() beim Erreichen des Endes; null = nicht am Ende
 
 // ---------- Aufbau ----------
 
@@ -85,9 +99,24 @@ function bewegungEinrichten() {
 function klangVerbinden() {
   if (!window.klang) return;
   window.klang.beobachten(z => {
-    if (z.laeuft) loop();
+    if (z.fertig && zoomBeginn === null) zoomBeginn = millis();   // Ende erreicht: herauszoomen
+    if (!z.fertig) zoomBeginn = null;
+    if (z.laeuft || zoomLaeuft()) loop();
     else { noLoop(); redraw(); }
   });
+}
+
+// 0 = Ausschnitt (fährt mit), 1 = Übersicht aller Tage
+function zoomStand() {
+  if (!bewegung) return 1;
+  if (zoomBeginn === null) return 0;
+  const t = Math.min(1, (millis() - zoomBeginn) / ZOOM_DAUER);
+  return t * t * (3 - 2 * t);   // sanft beginnen und enden
+}
+
+function zoomLaeuft() {
+  return bewegung && zoomBeginn !== null && millis() - zoomBeginn < ZOOM_DAUER;
+}
 }
 
 // Wie weit die Wiedergabe ist, in Tagen (0 … Anzahl Tage), nach der Transport-Zeit.
@@ -111,7 +140,6 @@ function fortschritt() {
 function windowResized() {
   const m = bildMasse();
   resizeCanvas(m.breite, m.hoehe);
-  tageAusrichten();
   redraw();
 }
 
@@ -121,18 +149,20 @@ function draw() {
   blendMode(BLEND);
   background(255);
 
-  const f = flaeche();
-  punktraster(f);
-
   const p = fortschritt();
   const tage = beispielwoche.length;
+  const f = flaeche(p === null ? 0 : p, zoomStand());
+  punktraster(f);
+  beschriftungAusrichten(f);
+  if (zoomBeginn !== null && !zoomLaeuft() && !(window.klang && window.klang.zustand().laeuft)) noLoop();
+
   if (bewegung && p === null) {   // vor dem ersten Abspielen: nur das Raster
     mitternachtslinie(f);
     return;
   }
   // Mit Bewegung wächst das Bild bis zur Spitze; ohne Bewegung ist alles sichtbar.
   const bisTag = bewegung ? Math.min(tage - 1, Math.floor(p)) : tage - 1;
-  const bisX = bewegung ? f.links + p * f.spalte : Infinity;
+  const bisX = bewegung ? f.versatz + p * f.spalte : Infinity;
 
   ruhezeitenZeichnen(f, bisTag);
   mitternachtslinie(f);
@@ -150,19 +180,35 @@ function draw() {
   }
 }
 
-// Gemeinsame Zeichenfläche für beide Y-Achsen
-function flaeche() {
+// Wie viele Tage beim Mitfahren nebeneinander sichtbar sind
+function sichtbareTage() {
+  return width < SICHTBARE_TAGE.grenzeBreite ? SICHTBARE_TAGE.handy : SICHTBARE_TAGE.gross;
+}
+
+// Gemeinsame Zeichenfläche für beide Y-Achsen.
+// p: Fortschritt in Tagen; zoom: 0 = Ausschnitt, der mitfährt; 1 = Übersicht aller Tage.
+// versatz: x-Position des Anfangs von Tag 0 auf der Leinwand.
+function flaeche(p = 0, zoom = 1) {
   const links = rand();
   const rechts = width - rand();
   const oben = BILD.innenRand;
   const unten = height - BILD.innenRand;
-  const spalte = (rechts - links) / beispielwoche.length;
+  // Ausschnitt: breitere Spalten, Spitze fest bei spitzePosition
+  const spalteFahrt = (rechts - links) / sichtbareTage();
+  const versatzFahrt = width * spitzePosition - p * spalteFahrt;
+  // Übersicht: alle Tage auf der ganzen Breite
+  const spalteGanz = (rechts - links) / beispielwoche.length;
+  const versatzGanz = links;
+  const spalte = lerp(spalteFahrt, spalteGanz, zoom);
+  const versatz = lerp(versatzFahrt, versatzGanz, zoom);
   const stufe = (unten - oben) / STUFEN;
   const dicke = Math.min(stufe * BILD.bandAnteil, spalte * BILD.bandMaxSpalte);
   return {
     links, rechts, oben, unten,
     mitte: (oben + unten) / 2,
-    spalte, stufe,
+    spalte, stufe, versatz, zoom,
+    // Punktraster fährt beim Mitfahren mit; in der Übersicht steht es
+    rasterVersatz: (1 - zoom) * (versatzFahrt - links),
     dicke,
     kopfKreis: Math.min(stufe * BILD.kopfKreisMax, dicke * BILD.kopfKreisAnteil),
     plateauHalb: (spalte * BILD.plateauAnteil) / 2
@@ -170,7 +216,7 @@ function flaeche() {
 }
 
 function tagX(i, f) {
-  return f.links + f.spalte * (i + 0.5);
+  return f.versatz + f.spalte * (i + 0.5);
 }
 
 // Primäre Y-Achse: Wert 0–1 → eine der 6 Stufen → Mitte ihres Bandes
@@ -200,7 +246,8 @@ function punktraster(f) {
     fill(grenze ? BILD.rasterGrob : BILD.rasterFein);
     const d = grenze ? 2.6 : 1.8;
     const schritt = grenze ? a : a * 2;
-    for (let x = f.links; x <= f.rechts + 0.5; x += schritt) {
+    const start = f.links + ((f.rasterVersatz % schritt) + schritt) % schritt;
+    for (let x = start; x <= f.rechts + 0.5; x += schritt) {
       circle(x, y, d);
     }
   }
@@ -338,7 +385,7 @@ function spitzeZeichnen(g, s, f, p) {
     const ende = x + f.plateauHalb;
     const vorher = wertAm(s, i - 1);
     const nachher = i + 1 < tage ? wertAm(s, i + 1) : null;
-    x = f.links + p * f.spalte;
+    x = f.versatz + p * f.spalte;
     if (vorher === null) x = Math.max(x, anfang);   // Band beginnt erst hier
     if (nachher === null) x = Math.min(x, ende);    // Band endet hier
     if (x < anfang) {
@@ -467,27 +514,48 @@ function beschreibung() {
   return text;
 }
 
-// Wochentage als HTML unter dem Bild – dieselbe Schrift wie die Seite
-// Bis 7 Tage: ein Kürzel pro Tag. Länger: eine Beschriftung pro Woche («Woche 1» …),
-// sonst passen die Kürzel auf dem Handy nicht nebeneinander.
+// Wochentage und Wochen als HTML unter dem Bild – dieselbe Schrift wie die Seite.
+// Sie fahren mit dem Bild mit (beschriftungAusrichten, bei jedem Zeichnen).
+// Ausschnitt: Kürzel pro Tag und darunter «Woche 1» … am Wochenanfang.
+// Übersicht: nur «Woche 1» … mittig unter jeder Woche (Kürzel passen nicht nebeneinander).
+let tagEtiketten = [];
+let wochenEtiketten = [];
+
 function tageAufbauen() {
   const liste = document.getElementById("tage");
   liste.innerHTML = "";
-  const eintraege = beispielwoche.length <= 7
-    ? beispielwoche.map(t => t.tag)
-    : Array.from({ length: Math.ceil(beispielwoche.length / 7) }, (_, w) => `Woche ${w + 1}`);
-  liste.style.gridTemplateColumns = `repeat(${eintraege.length}, 1fr)`;
-  for (const text of eintraege) {
+  tagEtiketten = beispielwoche.map(t => {
     const li = document.createElement("li");
-    li.textContent = text;
+    li.className = "tag";
+    li.textContent = t.tag;
     liste.append(li);
-  }
-  tageAusrichten();
+    return li;
+  });
+  wochenEtiketten = Array.from({ length: Math.ceil(beispielwoche.length / 7) }, (_, w) => {
+    const li = document.createElement("li");
+    li.className = "woche";
+    li.textContent = `Woche ${w + 1}`;
+    liste.append(li);
+    return li;
+  });
 }
 
-// Spalten exakt unter die Tage im Bild legen
-function tageAusrichten() {
-  document.getElementById("tage").style.padding = `0 ${rand()}px`;
+function beschriftungAusrichten(f) {
+  const z = f.zoom;
+  tagEtiketten.forEach((li, i) => {
+    li.style.transform = `translateX(${tagX(i, f).toFixed(1)}px) translateX(-50%)`;
+    li.style.opacity = String(1 - z);
+  });
+  wochenEtiketten.forEach((li, w) => {
+    const anfang = f.versatz + w * 7 * f.spalte;
+    const ende = f.versatz + Math.min(beispielwoche.length, (w + 1) * 7) * f.spalte;
+    // Ausschnitt: am Wochenanfang, bleibt am linken Rand stehen, solange die Woche sichtbar ist
+    const breite = li._breite || (li._breite = li.offsetWidth);   // einmal messen
+    const xFahrt = Math.min(Math.max(anfang, f.links), ende - breite);
+    // Übersicht: mittig unter der Woche
+    const xGanz = (anfang + ende) / 2 - breite / 2;
+    li.style.transform = `translateX(${lerp(xFahrt, xGanz, z).toFixed(1)}px) translateY(${(-(z) * 100).toFixed(1)}%)`;
+  });
 }
 
 function legendeAufbauen() {
