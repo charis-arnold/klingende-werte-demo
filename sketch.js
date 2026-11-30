@@ -24,6 +24,20 @@ let spitzePosition = 2 / 3;
 const SICHTBARE_TAGE = { handy: 7, gross: 14, grenzeBreite: 700 };
 
 
+// Zeichen (Schritt 4): Medikamente und Ereignisse im Streifen über dem Raster,
+// Beschwerden im Streifen darunter. SVGs aus zeichen/, Farben und Formen unverändert.
+// Zeichen klingen nicht.
+const ZEICHEN = {
+  groesseAnteil: 0.6,       // Grösse relativ zur Tagesspalte beim Mitfahren …
+  groesseMin: 22,           // … aber nie kleiner (auf dem Handy erkennbar)
+  groesseMax: 38,
+  uebersichtMin: 14,        // Übersicht (Bewegung aus): kleiner, damit 28 Tage Platz haben
+  breiteFaktor: 1.3,        // Box breiter als hoch – lange, flache Formen werden nicht winzig
+  versatz: 0.62,            // Abstand der Zeichen eines Tages, relativ zur Grösse (< 1: dicht, überlappend)
+  abstand: 8,               // Weissraum zwischen Streifen und Raster bzw. Rand
+  beschwerdenVariante: "-2" // Beschwerden gibt es als -1 (fein) und -2 (kräftig)
+};
+
 const STUFEN = 6;
 
 const BILD = {
@@ -56,16 +70,18 @@ let bewegung = true;   // Bewegung an/aus, Startwert in setup() nach prefers-red
 
 // ---------- Aufbau ----------
 
+// Höhe = Raster (wie bisher) + Zeichen-Streifen oben und unten
 function bildMasse() {
   const breite = document.getElementById("leinwand").clientWidth;
   const hochformat = window.innerHeight > window.innerWidth;
   const verhaeltnis = hochformat ? BILD.verhaeltnisHoch : BILD.verhaeltnisQuer;
-  const hoehe = Math.min(breite * verhaeltnis, window.innerHeight * BILD.maxHoeheAnteil);
-  return { breite, hoehe: Math.round(Math.max(BILD.minHoehe, hoehe)) };
+  const raster = Math.max(BILD.minHoehe, Math.min(breite * verhaeltnis, window.innerHeight * BILD.maxHoeheAnteil));
+  const streifen = streifenHoehen(breite);
+  return { breite, hoehe: Math.round(raster + streifen.oben + streifen.unten) };
 }
 
-function rand() {
-  return width < 600 ? BILD.randKlein : BILD.randGross;
+function rand(breite = width) {
+  return breite < 600 ? BILD.randKlein : BILD.randGross;
 }
 
 function setup() {
@@ -79,6 +95,7 @@ function setup() {
   noLoop();   // gezeichnet wird nur, solange der Klang läuft (siehe klangVerbinden)
   tageAufbauen();
   legendeAufbauen();
+  zeichenLaden();
   bewegungEinrichten();
   klangVerbinden();
 }
@@ -150,6 +167,7 @@ function draw() {
 
   ruhezeitenZeichnen(f, bisTag);
   mitternachtslinie(f);
+  zeichenZeichnen(f, bisTag);
 
   // Jedes Symptom zuerst einzeln zeichnen (ohne Selbst-Überlagerung),
   // dann die Symptome untereinander und mit den Ruhezeiten mit MULTIPLY überlagern.
@@ -180,12 +198,106 @@ function tagLinie(f, i) {
   strokeWeight(BILD.tagLinieDicke);
   strokeCap(SQUARE);
   const x = Math.round(tagX(i, f)) + 0.5;
-  line(x, f.oben, x, f.unten);
+  line(x, 0, x, height);   // durch Raster und beide Zeichen-Streifen
+}
+
+// ---------- Zeichen (nur Bild) ----------
+
+// Name → Datei: «Sehstörung» → zeichen/sehstoerung-2.svg, «Kortison» → zeichen/kortison.svg
+function zeichenDatei(kategorie, name) {
+  const basis = name.toLowerCase()
+    .replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss")
+    .replace(/\s+/g, "-");
+  const variante = kategorie === "beschwerden" ? ZEICHEN.beschwerdenVariante : "";
+  return `zeichen/${basis}${variante}.svg`;
+}
+
+const zeichenBilder = {};   // Datei → Image (lädt einmal, zeichnet neu, sobald geladen)
+
+function zeichenBild(kategorie, name) {
+  const datei = zeichenDatei(kategorie, name);
+  if (!zeichenBilder[datei]) {
+    const img = new Image();
+    img.onload = () => redraw();
+    img.onerror = () => console.warn(`Zeichen fehlt: ${datei}`);
+    img.src = datei;
+    zeichenBilder[datei] = img;
+  }
+  return zeichenBilder[datei];
+}
+
+function zeichenLaden() {
+  for (const t of beispielwoche) {
+    for (const [kategorie, name] of zeichenAm(t).alle) zeichenBild(kategorie, name);
+  }
+}
+
+// Zeichen eines Tages: oben Medikamente, dann Ereignisse; unten Beschwerden
+function zeichenAm(t) {
+  const oben = [
+    ...(t.medikamente || []).map(n => ["medikamente", n]),
+    ...(t.ereignisse || []).map(n => ["ereignisse", n])
+  ];
+  const unten = (t.beschwerden || []).map(n => ["beschwerden", n]);
+  return { oben, unten, alle: [...oben, ...unten] };
+}
+
+// Grösse beim Mitfahren – bestimmt auch die Höhe der Streifen
+function zeichenGrundgroesse(breite = width) {
+  const spalte = (breite - 2 * rand(breite)) / sichtbareTage(breite);
+  return Math.max(ZEICHEN.groesseMin, Math.min(ZEICHEN.groesseMax, spalte * ZEICHEN.groesseAnteil));
+}
+
+function zeichenGroesse(f) {
+  const grund = zeichenGrundgroesse();
+  if (!f.uebersicht) return grund;
+  return Math.max(ZEICHEN.uebersichtMin, Math.min(grund, f.spalte * 0.95));
+}
+
+// Höhe der Streifen: so viele Zeichen übereinander, wie ein Tag höchstens hat
+function streifenHoehen(breite) {
+  const g = zeichenGrundgroesse(breite);
+  let oben = 0, unten = 0;
+  for (const t of beispielwoche) {
+    const z = zeichenAm(t);
+    oben = Math.max(oben, z.oben.length);
+    unten = Math.max(unten, z.unten.length);
+  }
+  const hoehe = n => n ? 2 * ZEICHEN.abstand + g * (1 + (n - 1) * ZEICHEN.versatz) : 0;
+  return { oben: hoehe(oben), unten: hoehe(unten) };
+}
+
+// Jedes Zeichen genau über bzw. unter seinem Tag; mehrere Zeichen eines Tages
+// stapeln sich vom Raster weg nach aussen, dicht und leicht überlappend.
+// Ein Tag zeigt seine Zeichen, sobald er gezeichnet wird (bis und mit bisTag).
+function zeichenZeichnen(f, bisTag) {
+  const g = zeichenGroesse(f);
+  const schritt = g * ZEICHEN.versatz;
+  beispielwoche.forEach((t, i) => {
+    if (i > bisTag) return;
+    const x = tagX(i, f);
+    if (x < -g || x > width + g) return;   // ausserhalb des Ausschnitts
+    const z = zeichenAm(t);
+    z.oben.forEach(([k, n], j) =>
+      zeichenSetzen(zeichenBild(k, n), x, f.oben - BILD.innenRand - ZEICHEN.abstand - g / 2 - j * schritt, g));
+    z.unten.forEach(([k, n], j) =>
+      zeichenSetzen(zeichenBild(k, n), x, f.unten + BILD.innenRand + ZEICHEN.abstand + g / 2 + j * schritt, g));
+  });
+}
+
+// SVG in eine Box (g × breiteFaktor breit, g hoch) einpassen, Seitenverhältnis bleibt
+function zeichenSetzen(img, x, y, g) {
+  if (!img.complete || !img.naturalWidth) return;
+  const verhaeltnis = img.naturalWidth / img.naturalHeight;
+  let w = g * ZEICHEN.breiteFaktor;
+  let h = w / verhaeltnis;
+  if (h > g) { h = g; w = h * verhaeltnis; }
+  drawingContext.drawImage(img, x - w / 2, y - h / 2, w, h);
 }
 
 // Wie viele Tage beim Mitfahren nebeneinander sichtbar sind
-function sichtbareTage() {
-  return width < SICHTBARE_TAGE.grenzeBreite ? SICHTBARE_TAGE.handy : SICHTBARE_TAGE.gross;
+function sichtbareTage(breite = width) {
+  return breite < SICHTBARE_TAGE.grenzeBreite ? SICHTBARE_TAGE.handy : SICHTBARE_TAGE.gross;
 }
 
 // Gemeinsame Zeichenfläche für beide Y-Achsen.
@@ -195,8 +307,9 @@ function sichtbareTage() {
 function flaeche(p = 0, uebersicht = true) {
   const links = rand();
   const rechts = width - rand();
-  const oben = BILD.innenRand;
-  const unten = height - BILD.innenRand;
+  const streifen = streifenHoehen(width);
+  const oben = streifen.oben + BILD.innenRand;
+  const unten = height - streifen.unten - BILD.innenRand;
   // Übersicht: alle Tage auf der ganzen Breite.
   // Ausschnitt: breitere Spalten, Spitze fest bei spitzePosition – auch am Ende.
   const spalte = (rechts - links) / (uebersicht ? beispielwoche.length : sichtbareTage());
@@ -462,6 +575,38 @@ function beschreibung() {
              `Gelbe Säulen zeigen die Ruhezeiten; die Nacht liegt in der Mitte des Bildes.`;
   if (luecken.length) {
     text += ` Nicht eingetragen: ${luecken.join(", ")}.`;
+  }
+  text += ` Zeichen über dem Bild zeigen Medikamente und Ereignisse, Zeichen unter dem Bild Beschwerden.`;
+  text += zeichenBeschreibung(tagName);
+  return text;
+}
+
+// Zeichen in Worten, pro Woche: «Woche 1: Kopfschmerzen am Mittwoch; Bewegung am Montag und Samstag; …»
+// Was an allen eingetragenen Tagen einer Woche vorkommt, heisst «jeden Tag».
+function zeichenBeschreibung(tagName) {
+  const aufzaehlen = l => l.length > 1 ? `${l.slice(0, -1).join(", ")} und ${l[l.length - 1]}` : l.join("");
+  let text = "";
+  for (let w = 0; w * 7 < beispielwoche.length; w++) {
+    const woche = beispielwoche.slice(w * 7, w * 7 + 7);
+    const eingetragen = woche.filter(t => Object.values(t.symptome).some(v => v !== null && v !== undefined)
+      || zeichenAm(t).alle.length);
+    const teile = [];
+    for (const [kategorie, titel] of [["beschwerden", "Beschwerden"], ["ereignisse", "Ereignisse"], ["medikamente", "Medikamente"]]) {
+      const tageProName = new Map();
+      for (const t of woche) {
+        for (const name of t[kategorie] || []) {
+          if (!tageProName.has(name)) tageProName.set(name, []);
+          tageProName.get(name).push(t);
+        }
+      }
+      if (!tageProName.size) continue;
+      const eintraege = [...tageProName].map(([name, tage]) =>
+        tage.length === eingetragen.length && tage.length > 1
+          ? `${name} jeden Tag`
+          : `${name} am ${aufzaehlen(tage.map(t => tagName[t.tag] || t.tag))}`);
+      teile.push(`${titel}: ${aufzaehlen(eintraege)}`);
+    }
+    if (teile.length) text += ` Woche ${w + 1}: ${teile.join("; ")}.`;
   }
   return text;
 }

@@ -42,6 +42,7 @@ klingende-werte-demo/
 │   ├── klavier/     ← Salamander Grand Piano (CC BY 3.0)
 │   ├── trompete/    ← VSCO 2 CE (CC0)
 │   └── kontrabass/  ← VSCO 2 CE, pizzicato (CC0)
+├── zeichen/         ← Charis' Formen als SVG (Beschwerden, Ereignisse, Medikamente); Dateiname = Name in data.js
 └── vendor/twotone/  ← scales.js, applyEnvelope.js, num.js aus TwoTone (MIT, mit LICENSE)
 ```
 
@@ -137,9 +138,9 @@ Zeitachse: **1 Tag = 1 Sekunde, fest** (Entscheidung 23.11.2026, wie TwoTone im 
 | Symptom-Wert | Position auf der Spur; dicke, runde Linie in der gewählten Farbe; keine Kreise, die Spitze endet rund | Tonhöhe innerhalb der gewählten Tonleiter, in 6 Stufen (wie die 6 Segmente der Figma-Säule) |
 | Symptom-Einstellungen | Farbe | Instrument, Tonart, Tonleiter, Umfang, Startoktave |
 | Fehlender Wert (`null`) | Lücke in der Linie | Stille für dieses Symptom |
-| Beschwerden | Piktogramm-Form aus Figma (Welle, Doppellinie, Strichlinie …) am Tag | – |
-| Ereignisse | Zeichen aus Figma (Kreuz, Welle, Strahlen) am Tag | – |
-| Medikamente | Formen aus Figma (Pille, Tropfen, Strich, Punkte) am Tag | – |
+| Beschwerden | Zeichen aus `zeichen/` (Welle, Strich, Strichlinie …) im Streifen unter dem Raster, unter ihrem Tag | – |
+| Ereignisse | Zeichen aus `zeichen/` (Kreuz, Welle, Strahlen) im Streifen über dem Raster, über ihrem Tag | – |
+| Medikamente | Zeichen aus `zeichen/` (Ring, Pille, Strich, Punkte) im Streifen über dem Raster, über ihrem Tag | – |
 | Ruhezeiten (Erholungsphasen) | senkrechte gelbe Säulen mit runden Enden, positioniert nach Uhrzeit auf der sekundären Y-Achse (siehe «Raster») | – |
 
 Gestaltung: Bildsprache des Figma-Prototyps und des Films aus dem Selbstexperiment (https://vimeo.com/1117098859) – dicke Linien mit runden Enden, Überlagerungen mit `blendMode(MULTIPLY)`, viel Weissraum, Punktraster im Hintergrund. Symptome als **breite Linien (Bänder) von Tag zu Tag**, die die ganze Höhe nutzen und sich überlagern – nicht wie ein dünnes Liniendiagramm. Ruhezeiten als senkrechte gelbe Säulen dahinter. Beschwerden / Ereignisse / Medikamente als kleinere Zeichen in eigenen Zeilen oben und unten (wie im Film). Eine einzige Schrift für alle Beschriftungen.
@@ -163,6 +164,17 @@ Gestaltung: Bildsprache des Figma-Prototyps und des Films aus dem Selbstexperime
 - **Pause** hält auch das Gleiten an.
 - **Ende:** Kein Herauszoomen (Entscheidung 30.11.2026). Wenn der letzte Tag erreicht ist, bleibt das Bild genau so stehen, wie es beim Mitfahren aussieht – im gleichen Massstab wie zu Beginn, Spitze bei `spitzePosition`.
 - **Bewegung aus / `prefers-reduced-motion`:** kein Gleiten – nur hier gibt es die Übersicht über alle 4 Wochen, sofort sichtbar (Tageskürzel ausgeblendet, «Woche 1» … mittig unter jeder Woche); feine Linie und fette Beschriftung zeigen den klingenden Tag.
+
+**Zeichen (umgesetzt in Schritt 4, `sketch.js`):** wie im Film.
+
+- **Anordnung:** Über dem Raster ein eigener Streifen für Medikamente und Ereignisse, unter dem Raster ein Streifen für Beschwerden. Das Raster für Symptome und Ruhezeiten bleibt unverändert; die Leinwand wird um die beiden Streifen höher. Die Streifen sind so hoch, wie der Tag mit den meisten Zeichen es braucht.
+- **Position:** Jedes Zeichen sitzt genau über bzw. unter seinem Tag, fährt mit dem Bild mit und erscheint, wenn der Tag gezeichnet wird (wie die Ruhesäulen). Bei «Bewegung aus» sind alle Zeichen sofort sichtbar; die Linie für den klingenden Tag geht durch beide Streifen.
+- **Mehrere Zeichen am selben Tag** stapeln sich vom Raster weg nach aussen, dicht und leicht überlappend (Abstand 0,62 × Zeichengrösse). Reihenfolge oben: Medikamente, dann Ereignisse.
+- **SVGs unverändert** (Farben und Formen), nur eingepasst in eine Box von Zeichengrösse (Höhe) × 1,3 (Breite), Seitenverhältnis bleibt. Zeichengrösse beim Mitfahren 0,6 × Tagesspalte, mindestens 22 px, höchstens 38 px (auf dem Handy erkennbar); in der Übersicht kleiner (mindestens 14 px). Einstellbar in `ZEICHEN` oben in `sketch.js`.
+- **Dateinamen:** Name aus `data.js` klein, Umlaute als ae/oe/ue, z. B. «Sehstörung» → `sehstoerung`. Beschwerden gibt es in zwei Fassungen, `-1` (fein) und `-2` (kräftig); verwendet wird `-2` (`ZEICHEN.beschwerdenVariante`), weil sie auf dem Handy besser erkennbar ist.
+- **Medikamente heissen allgemein:** Basistherapie, Kortison, Vitamine, Schmerzmittel – keine Markennamen. Die Form der Basistherapie heisst darum `basistherapie.svg` (vorher unter einem Markennamen). Weitere Formen in `zeichen/` (B12, Eisen, Zink, Magnesium, Vitamin-2, Impfung, Periode) werden in der Demo noch nicht verwendet.
+- **Zeichen klingen nicht.**
+- **Screenreader:** Die Beschreibung des Bildes nennt die Zeichen in Worten, pro Woche nach Beschwerden, Ereignissen und Medikamenten, mit Wochentagen («Kortison am Mittwoch, Donnerstag und Freitag»; «jeden Tag», wenn an allen eingetragenen Tagen der Woche).
 
 **Musik-Einstellungen für Testpersonen:** In Phase 1 wählt die Person pro Symptom nur **Farbe und Instrument**. Tonart, Tonleiter, Umfang und Startoktave sind sinnvoll vorgegeben und nur in einem eingeklappten Bereich «Mehr Klang-Einstellungen» erreichbar. Begriffe auf Deutsch wie im Figma: Tonleiter (Dur, Moll, Melodisch Moll, Harmonisch Moll, Dorisch, Phrygisch, Lydisch, Mixolydisch, Lokrisch), Umfang («2 Oktaven»), Startoktave.
 
@@ -213,7 +225,7 @@ Bedienelemente (immer sichtbar, gross):
 1. **Gerüst:** Ordner, `index.html`, Bibliotheken laden, Beispielwoche, ruhendes Bild der Symptome zeichnen.
 2. **Klang:** ein Instrument pro Symptom, Tonleiter-Quantisierung (Tonleitern als Halbtonschritte aus TwoTones `scales.js`, keine Zusatzbibliothek), eine Woche abspielen. *Umgesetzt:* `sound.js`, Abspielen/Pause (auch Leertaste), 1 Tag = 1 s, nach dem letzten Tag zurück an den Anfang. Klang an TwoTone angeglichen (siehe «Klang wie TwoTone»). Vorübergehend: Knopf «Als WAV speichern» (`wav-export.js`) zum Vergleich – vor den Tests entfernen. Offen: Violine, «Klang an/aus», «Von vorne».
 3. **Synchron:** `Tone.Transport` steuert, p5 zeichnet nach der Transport-Zeit. *Umgesetzt:* Das Bild entsteht beim Abspielen (siehe «Bild entsteht mit dem Klang»), Schalter «Bewegung». Offen: «Klang an/aus», «Von vorne» (Schritt 6).
-4. **Zeichen-Ebene (nur Bild):** Beschwerden, Ereignisse, Medikamente, Ruhezeiten.
+4. **Zeichen-Ebene (nur Bild):** Beschwerden, Ereignisse, Medikamente, Ruhezeiten. *Umgesetzt:* siehe «Zeichen»; Medikamente in den Beispieldaten: Basistherapie an jedem eingetragenen Tag, Vitamine an etwa der Hälfte der Tage, Schmerzmittel an einzelnen Kopfschmerz-Tagen, Kortison nur kurz in Woche 3 (Mi–Fr).
 5. **Selbst setzen:** Symptome wählen, Regler, Tages-Auswahl, Farb- und Instrumentwahl, «Mehr Klang-Einstellungen».
 6. **Abschaltbar und barrierefrei:** Klang aus, Bewegung aus, Tastatur, Kontraste prüfen.
 7. **Veröffentlichen:** GitHub Pages, Link in Figma (Filmbild auf dem Film-Screen) und QR-Code im Dossier (Vorarbeiten, S. 12).

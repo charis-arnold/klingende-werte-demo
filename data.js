@@ -32,6 +32,8 @@ const ruheFarbe = { cmyk: "0/29/85/0", farbe: "#FFBE2E" };
 // Woche 3: mildes Tief um die Wochenmitte. Woche 4: Erholung, gleichmässig.
 // Lücken (null = nicht eingetragen): W1 Mo Gefühlsstörung, W1 Do Stimmung, W2 Do Gefühlsstörung,
 // W2 Sa ganzer Tag, W3 Fr Stimmung, W4 Mi Muskeltonus.
+// Medikamente: Basistherapie an jedem eingetragenen Tag, Vitamine an etwa der Hälfte der Tage,
+// Schmerzmittel an einzelnen Kopfschmerz-Tagen, Kortison nur kurz in Woche 3 (Mi–Fr, nach dem Arzttermin).
 const beispielwoche = [
   // ---------- Woche 1 ----------
   {
@@ -169,7 +171,7 @@ const beispielwoche = [
     symptome:    { energie: 0.35, schwindel: 0.5, muskeltonus: 0.65, stimmung: 0.4, gefuehlsstoerung: 0.5 },
     beschwerden: ["Kopfschmerzen", "Sehstörung"],
     ereignisse:  ["Arzttermin"],
-    medikamente: ["Basistherapie"],
+    medikamente: ["Basistherapie", "Kortison"],
     ruhe: { nacht: [[21, 7]], tag: [[13, 15]] }
   },
   {
@@ -177,7 +179,7 @@ const beispielwoche = [
     symptome:    { energie: 0.3, schwindel: 0.55, muskeltonus: 0.7, stimmung: 0.35, gefuehlsstoerung: 0.55 },
     beschwerden: ["Gliederschmerzen"],
     ereignisse:  ["Flashes"],
-    medikamente: ["Basistherapie", "Schmerzmittel"],
+    medikamente: ["Basistherapie", "Schmerzmittel", "Kortison"],
     ruhe: { nacht: [[21, 7]], tag: [[13, 15]] }
   },
   {
@@ -185,7 +187,7 @@ const beispielwoche = [
     symptome:    { energie: 0.4, schwindel: 0.45, muskeltonus: 0.6, stimmung: null, gefuehlsstoerung: 0.45 },
     beschwerden: [],
     ereignisse:  [],
-    medikamente: ["Basistherapie"],
+    medikamente: ["Basistherapie", "Kortison"],
     ruhe: { nacht: [[22, 7]], tag: [[14, 15]] }
   },
   {
