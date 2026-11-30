@@ -134,7 +134,7 @@ Zeitachse: **1 Tag = 1 Sekunde, fest** (Entscheidung 23.11.2026, wie TwoTone im 
 
 | Daten | Bild (p5.js) | Klang (Tone.js) |
 |---|---|---|
-| Symptom-Wert | Position auf der Spur; dicke, runde Linie in der gewählten Farbe, Kreis an der Spitze (Tag, der gerade klingt) | Tonhöhe innerhalb der gewählten Tonleiter, in 6 Stufen (wie die 6 Segmente der Figma-Säule) |
+| Symptom-Wert | Position auf der Spur; dicke, runde Linie in der gewählten Farbe; keine Kreise, die Spitze endet rund | Tonhöhe innerhalb der gewählten Tonleiter, in 6 Stufen (wie die 6 Segmente der Figma-Säule) |
 | Symptom-Einstellungen | Farbe | Instrument, Tonart, Tonleiter, Umfang, Startoktave |
 | Fehlender Wert (`null`) | Lücke in der Linie | Stille für dieses Symptom |
 | Beschwerden | Piktogramm-Form aus Figma (Welle, Doppellinie, Strichlinie …) am Tag | – |
@@ -142,27 +142,27 @@ Zeitachse: **1 Tag = 1 Sekunde, fest** (Entscheidung 23.11.2026, wie TwoTone im 
 | Medikamente | Formen aus Figma (Pille, Tropfen, Strich, Punkte) am Tag | – |
 | Ruhezeiten (Erholungsphasen) | senkrechte gelbe Säulen mit runden Enden, positioniert nach Uhrzeit auf der sekundären Y-Achse (siehe «Raster») | – |
 
-Gestaltung: Bildsprache des Figma-Prototyps und des Films aus dem Selbstexperiment (https://vimeo.com/1117098859) – dicke Linien mit runden Enden, Kreise, Überlagerungen mit `blendMode(MULTIPLY)`, viel Weissraum, Punktraster im Hintergrund. Symptome als **breite Linien (Bänder) von Tag zu Tag**, die die ganze Höhe nutzen und sich überlagern – nicht wie ein dünnes Liniendiagramm. Ruhezeiten als senkrechte gelbe Säulen dahinter. Beschwerden / Ereignisse / Medikamente als kleinere Zeichen in eigenen Zeilen oben und unten (wie im Film). Eine einzige Schrift für alle Beschriftungen.
+Gestaltung: Bildsprache des Figma-Prototyps und des Films aus dem Selbstexperiment (https://vimeo.com/1117098859) – dicke Linien mit runden Enden, Überlagerungen mit `blendMode(MULTIPLY)`, viel Weissraum, Punktraster im Hintergrund. Symptome als **breite Linien (Bänder) von Tag zu Tag**, die die ganze Höhe nutzen und sich überlagern – nicht wie ein dünnes Liniendiagramm. Ruhezeiten als senkrechte gelbe Säulen dahinter. Beschwerden / Ereignisse / Medikamente als kleinere Zeichen in eigenen Zeilen oben und unten (wie im Film). Eine einzige Schrift für alle Beschriftungen.
 
 **Bild entsteht mit dem Klang (umgesetzt in Schritt 3, `sketch.js`):** wie im Film aus dem Selbstexperiment.
 
 - **Vor dem ersten Abspielen** ist nur das Punktraster zu sehen (mit der feinen Mitternachtslinie).
 - **Beim Abspielen** wachsen die Symptom-Bänder Tag für Tag, genau im Takt des Klangs: `Tone.Transport` gibt die Zeit vor, p5 zeichnet danach (`getSecondsAtTime` zur gerade hörbaren Zeit – ohne Tone.js-Vorlauf, abzüglich der Ausgabe-Verzögerung des Geräts). Tag *i* belegt die Sekunde *i* und die Spalte *i*; der Ton eines Tages setzt ein, wenn die Spitze in der Mitte des Wechsels vom Vortag ist.
 - **Ruhesäulen** eines Tages erscheinen, wenn dieser Tag erreicht ist.
-- **Kreis an der Spitze** jedes Bandes, in der Farbe des Symptoms (Durchmesser 1,6 × Banddicke, höchstens eine Stufe). Hat ein Symptom am gerade klingenden Tag keinen Wert, gibt es keinen Kreis.
-- **Pause** hält Bild und Klang zusammen an. **Am Ende** stoppt die Wiedergabe, das ganze Bild bleibt stehen (Kreise am letzten Tag; Übersicht siehe «Bild fährt mit»). «Abspielen» beginnt dann von vorne mit leerem Raster.
-- **Bewegung aus** (Schalter «Bewegung» neben «Abspielen»; Startwert folgt `prefers-reduced-motion`): Das ganze Bild ist sofort sichtbar, nur die Kreise springen tageweise mit dem Klang (auf die Mitte des Tages).
+- **Keine Kreise an der Spitze** (Entscheidung 30.11.2026): Die Bänder enden an der Spitze mit demselben runden Abschluss wie sonst auch. Nur die Linien zeigen den Verlauf.
+- **Pause** hält Bild und Klang zusammen an. **Am Ende** stoppt die Wiedergabe, das ganze Bild bleibt stehen (Übersicht siehe «Bild fährt mit»). «Abspielen» beginnt dann von vorne mit leerem Raster.
+- **Bewegung aus** (Schalter «Bewegung» neben «Abspielen»; Startwert folgt `prefers-reduced-motion`): Das ganze Bild ist sofort sichtbar. Welcher Tag gerade klingt, zeigen eine feine senkrechte Linie in Textfarbe durch die Mitte dieses Tages und seine fett hervorgehobene Beschriftung (in der Übersicht ist nur dieses eine Tageskürzel sichtbar, «Woche 1» … bleibt darunter). Beides springt tageweise mit dem Klang, bleibt in der Pause stehen und verschwindet am Ende.
 - Zustand in `sound.js` (`window.klang.zustand()`): `gestartet` (seit dem Laden schon abgespielt), `fertig` (am Ende angekommen). p5 zeichnet nur, solange der Klang läuft (`loop`), sonst einmal (`redraw`).
 
 **Bild fährt mit wie im Film (Ergänzung zu Schritt 3, `sketch.js`):**
 
 - **Ausschnitt:** Beim Abspielen ist nur ein Ausschnitt von Tagen sichtbar – unter 700 px Bildbreite 7 Tage (Handy), sonst 14 (`SICHTBARE_TAGE`). Die Spalten und damit die Bänder werden breiter.
-- **Feste Spitze:** Die Spitze mit den Kreisen bleibt an einer festen Stelle, `spitzePosition` oben in `sketch.js` (Anteil der Bildbreite, Startwert 2/3).
+- **Feste Spitze:** Die Spitze der Bänder bleibt an einer festen Stelle, `spitzePosition` oben in `sketch.js` (Anteil der Bildbreite, Startwert 2/3).
 - **Gleiten:** Das Bild gleitet stetig nach links, im Takt von `Tone.Transport` (keine Sprünge). Vergangenes verschwindet am linken Rand, rechts der Spitze ist das leere Raster zu sehen. Das Punktraster fährt mit.
 - **Beschriftung:** Tageskürzel (Mo … So) und «Woche 1» … fahren mit (HTML unter dem Bild, pro Bild neu ausgerichtet). Die Wochen-Beschriftung bleibt am linken Rand stehen, solange ihre Woche sichtbar ist.
 - **Pause** hält auch das Gleiten an.
 - **Ende:** Das Bild zoomt sanft heraus (`ZOOM_DAUER` 1,8 s) auf die Übersicht aller 4 Wochen und bleibt so stehen. Die Tageskürzel blenden aus, «Woche 1» … rückt mittig unter jede Woche.
-- **Bewegung aus / `prefers-reduced-motion`:** kein Gleiten, kein Zoom – die ganze Übersicht ist sofort sichtbar, nur die Kreise springen tageweise.
+- **Bewegung aus / `prefers-reduced-motion`:** kein Gleiten, kein Zoom – die ganze Übersicht ist sofort sichtbar; feine Linie und fette Beschriftung zeigen den klingenden Tag.
 
 **Musik-Einstellungen für Testpersonen:** In Phase 1 wählt die Person pro Symptom nur **Farbe und Instrument**. Tonart, Tonleiter, Umfang und Startoktave sind sinnvoll vorgegeben und nur in einem eingeklappten Bereich «Mehr Klang-Einstellungen» erreichbar. Begriffe auf Deutsch wie im Figma: Tonleiter (Dur, Moll, Melodisch Moll, Harmonisch Moll, Dorisch, Phrygisch, Lydisch, Mixolydisch, Lokrisch), Umfang («2 Oktaven»), Startoktave.
 
@@ -197,7 +197,7 @@ Bedienelemente (immer sichtbar, gross):
 
 - **Abspielen / Pause** (auch Leertaste)
 - **Klang an / aus** – Bild läuft weiter ohne Ton
-- **Bewegung an / aus** – ohne Bewegung zeigt die Demo das ruhende Gesamtbild, nur die Kreise springen tageweise. Startwert folgt `prefers-reduced-motion`. *(umgesetzt in Schritt 3)*
+- **Bewegung an / aus** – ohne Bewegung zeigt die Demo das ruhende Gesamtbild; eine feine Linie und die fette Tagesbeschriftung springen tageweise. Startwert folgt `prefers-reduced-motion`. *(umgesetzt in Schritt 3)*
 - **Von vorne**
 
 ## Barrierefreiheit (WCAG 2.2 AA)

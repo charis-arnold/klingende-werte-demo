@@ -8,14 +8,15 @@
 // Schritt 3: Das Bild entsteht beim Abspielen, im Takt des Klangs.
 //   Tone.Transport gibt die Zeit vor (window.klang aus sound.js), p5 zeichnet danach.
 //   Vor dem ersten Abspielen: nur das Raster. Am Ende bleibt das ganze Bild stehen.
-//   Bewegung aus (Startwert: prefers-reduced-motion): ganzes Bild sofort,
-//   nur die Kreise springen tageweise mit dem Klang.
+//   Die Bänder enden an der Spitze rund wie sonst auch – keine Kreise.
+//   Bewegung aus (Startwert: prefers-reduced-motion): ganzes Bild sofort; welcher Tag
+//   gerade klingt, zeigen eine feine senkrechte Linie und die fette Tagesbeschriftung.
 //
-// Bild fährt mit wie im Film: Sichtbar ist ein Ausschnitt von Tagen; die Spitze mit den
-// Kreisen bleibt an einer festen Stelle (spitzePosition), das Bild gleitet stetig nach links.
+// Bild fährt mit wie im Film: Sichtbar ist ein Ausschnitt von Tagen; die Spitze der
+// Bänder bleibt an einer festen Stelle (spitzePosition), das Bild gleitet stetig nach links.
 // Am Ende zoomt es sanft auf die Übersicht aller Tage heraus und bleibt so stehen.
 
-// Stelle der Spitze (Kreise) beim Mitfahren, als Anteil der Bildbreite (0 = links, 1 = rechts)
+// Stelle der Spitze der Bänder beim Mitfahren, als Anteil der Bildbreite (0 = links, 1 = rechts)
 let spitzePosition = 2 / 3;
 
 // Sichtbare Tage beim Mitfahren: auf dem Handy etwa eine Woche, auf grossen Bildschirmen zwei
@@ -42,12 +43,12 @@ const BILD = {
   bandAnteil: 0.72,         // Banddicke relativ zur Stufenhöhe
   bandMaxSpalte: 0.68,      // … aber nie dicker als dieser Anteil der Tagesspalte
   plateauAnteil: 0.45,      // waagrechtes Stück pro Tag, relativ zur Tagesspalte
-  kopfKreisAnteil: 1.6,     // Kreis an der Spitze des Bandes, relativ zur Banddicke …
-  kopfKreisMax: 1.0,        // … aber höchstens so gross wie eine Stufe
 
   ruheFarbe: ruheFarbe.farbe,   // aus data.js
   ruheBreiteAnteil: 0.17,   // Säulenbreite relativ zur Tagesspalte
-  mitternachtFarbe: "#E3B21F"
+  mitternachtFarbe: "#E3B21F",
+  tagLinieFarbe: "#1F1F1F", // Linie durch den klingenden Tag (Bewegung aus), wie die Textfarbe
+  tagLinieDicke: 1
 };
 
 let leinwand;
@@ -152,7 +153,8 @@ function draw() {
   const tage = beispielwoche.length;
   const f = flaeche(p === null ? 0 : p, zoomStand());
   punktraster(f);
-  beschriftungAusrichten(f);
+  const klingt = klingenderTag(p);
+  beschriftungAusrichten(f, klingt);
   if (zoomBeginn !== null && !zoomLaeuft() && !(window.klang && window.klang.zustand().laeuft)) noLoop();
 
   if (bewegung && p === null) {   // vor dem ersten Abspielen: nur das Raster
@@ -172,11 +174,30 @@ function draw() {
     const ebene = symptomEbene();
     ebene.clear();
     symptomZeichnen(ebene, s, f, bisX);
-    if (p !== null) spitzeZeichnen(ebene, s, f, p);
     blendMode(MULTIPLY);
     image(ebene, 0, 0, width, height);
     blendMode(BLEND);
   }
+
+  if (klingt !== null) tagLinie(f, klingt);
+}
+
+// Bewegung aus: Welcher Tag gerade klingt (auch in der Pause); null = keiner
+// (mit Bewegung zeigt das die Spitze der Bänder; vor dem Abspielen und am Ende klingt nichts)
+function klingenderTag(p) {
+  if (bewegung || p === null) return null;
+  const k = window.klang;
+  if (!k || k.zustand().fertig) return null;
+  return Math.min(beispielwoche.length - 1, Math.floor(p));
+}
+
+// Feine senkrechte Linie in Textfarbe durch den klingenden Tag
+function tagLinie(f, i) {
+  stroke(BILD.tagLinieFarbe);
+  strokeWeight(BILD.tagLinieDicke);
+  strokeCap(SQUARE);
+  const x = Math.round(tagX(i, f)) + 0.5;
+  line(x, f.oben, x, f.unten);
 }
 
 // Wie viele Tage beim Mitfahren nebeneinander sichtbar sind
@@ -209,7 +230,6 @@ function flaeche(p = 0, zoom = 1) {
     // Punktraster fährt beim Mitfahren mit; in der Übersicht steht es
     rasterVersatz: (1 - zoom) * (versatzFahrt - links),
     dicke,
-    kopfKreis: Math.min(stufe * BILD.kopfKreisMax, dicke * BILD.kopfKreisAnteil),
     plateauHalb: (spalte * BILD.plateauAnteil) / 2
   };
 }
@@ -296,16 +316,9 @@ function symptomEbene() {
   return ebenenSpeicher;
 }
 
-// Wert eines Symptoms an einem Tag; null = nicht eingetragen
-function wertAm(s, i) {
-  const t = beispielwoche[i];
-  const w = t ? t.symptome[s.id] : null;
-  return w === undefined ? null : w;
-}
-
 // Symptom: glattes, breites Band. Pro Tag ein waagrechtes Stück auf der Stufe,
-// dazwischen ein schräger Wechsel zum nächsten Tag. Kein Kreis pro Tag –
-// ein Kreis sitzt nur an der Spitze (spitzeZeichnen).
+// dazwischen ein schräger Wechsel zum nächsten Tag. Keine Kreise; auch die
+// wachsende Spitze endet rund (strokeCap ROUND).
 // bisX: Das Band ist nur bis hierher gewachsen (Infinity = ganz).
 function symptomZeichnen(g, s, f, bisX = Infinity) {
   const halb = f.plateauHalb;
@@ -365,46 +378,6 @@ function abschneiden(punkte, bisX) {
     break;
   }
   return ergebnis;
-}
-
-// Kreis in der Farbe des Symptoms an der Spitze des Bandes, für den Tag,
-// der gerade klingt. Kein Wert an diesem Tag → kein Kreis.
-// Mit Bewegung folgt der Kreis der Spitze; ohne Bewegung springt er tageweise.
-function spitzeZeichnen(g, s, f, p) {
-  const tage = beispielwoche.length;
-  const i = Math.min(tage - 1, Math.floor(p));
-  const w = wertAm(s, i);
-  if (w === null) return;
-  const y = yStufe(stufeVonWert(w), f);
-  let x = tagX(i, f);
-  let ySpitze = y;
-
-  if (bewegung) {
-    const anfang = x - f.plateauHalb;
-    const ende = x + f.plateauHalb;
-    const vorher = wertAm(s, i - 1);
-    const nachher = i + 1 < tage ? wertAm(s, i + 1) : null;
-    x = f.versatz + p * f.spalte;
-    if (vorher === null) x = Math.max(x, anfang);   // Band beginnt erst hier
-    if (nachher === null) x = Math.min(x, ende);    // Band endet hier
-    if (x < anfang) {
-      // noch auf dem Wechsel vom Vortag her
-      const xv = tagX(i - 1, f) + f.plateauHalb;
-      const yv = yStufe(stufeVonWert(vorher), f);
-      ySpitze = yv + ((x - xv) / (anfang - xv)) * (y - yv);
-    } else if (x > ende) {
-      // schon auf dem Wechsel zum nächsten Tag
-      const xn = tagX(i + 1, f) - f.plateauHalb;
-      const yn = yStufe(stufeVonWert(nachher), f);
-      ySpitze = y + ((x - ende) / (xn - ende)) * (yn - y);
-    }
-  }
-
-  g.push();
-  g.noStroke();
-  g.fill(s.farbe);
-  g.circle(x, ySpitze, f.kopfKreis);
-  g.pop();
 }
 
 // Bei Tal oder Gipfel (beide Nachbartage auf derselben Seite) ist das waagrechte
@@ -539,12 +512,18 @@ function tageAufbauen() {
   });
 }
 
-function beschriftungAusrichten(f) {
+// klingt: Tag, der gerade klingt (nur bei Bewegung aus) – seine Beschriftung ist fett
+// und auch in der Übersicht sichtbar, wo die übrigen Tageskürzel ausgeblendet sind.
+function beschriftungAusrichten(f, klingt = null) {
   const z = f.zoom;
   tagEtiketten.forEach((li, i) => {
     li.style.transform = `translateX(${tagX(i, f).toFixed(1)}px) translateX(-50%)`;
-    li.style.opacity = String(1 - z);
+    li.style.opacity = i === klingt ? "1" : String(1 - z);
+    li.classList.toggle("klingt", i === klingt);
   });
+  // Mit Bewegung rücken die Wochen in der Übersicht in die freie obere Zeile;
+  // ohne Bewegung bleibt die obere Zeile für den klingenden Tag.
+  const hoch = bewegung ? z : 0;
   wochenEtiketten.forEach((li, w) => {
     const anfang = f.versatz + w * 7 * f.spalte;
     const ende = f.versatz + Math.min(beispielwoche.length, (w + 1) * 7) * f.spalte;
@@ -553,7 +532,7 @@ function beschriftungAusrichten(f) {
     const xFahrt = Math.min(Math.max(anfang, f.links), ende - breite);
     // Übersicht: mittig unter der Woche
     const xGanz = (anfang + ende) / 2 - breite / 2;
-    li.style.transform = `translateX(${lerp(xFahrt, xGanz, z).toFixed(1)}px) translateY(${(-(z) * 100).toFixed(1)}%)`;
+    li.style.transform = `translateX(${lerp(xFahrt, xGanz, z).toFixed(1)}px) translateY(${(-hoch * 100).toFixed(1)}%)`;
   });
 }
 

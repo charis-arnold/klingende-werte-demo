@@ -79,6 +79,12 @@ h1 {
   top: 0;
 }
 
+/* Tag, der gerade klingt (Bewegung aus) */
+.tage .tag.klingt {
+  color: var(--text);
+  font-weight: 700;
+}
+
 .tage .woche {
   top: 1.5rem;
 }
