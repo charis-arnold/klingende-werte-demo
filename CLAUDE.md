@@ -97,7 +97,7 @@ const beispielwoche = [
 ];
 ```
 
-Die Werte sind **fiktiv** und zeigen glaubwürdige, nicht dramatische **4 Wochen (28 Tage)**: Woche 1 Auf und Ab mit ruhigem Sonntag, Woche 2 ruhig, Woche 3 ein mildes Tief um die Wochenmitte, Woche 4 Erholung. Ein paar Lücken: einzelne fehlende Werte und ein ganzer Tag ohne Eintrag (Woche 2, Samstag). Unter dem Bild steht «Woche 1» … «Woche 4» statt einzelner Tageskürzel.
+Die Werte sind **fiktiv** und zeigen glaubwürdige, nicht dramatische **4 Wochen (28 Tage)**: Woche 1 Auf und Ab mit ruhigem Sonntag, Woche 2 ruhig, Woche 3 ein mildes Tief um die Wochenmitte, Woche 4 Erholung. Ein paar Lücken: einzelne fehlende Werte und ein ganzer Tag ohne Eintrag (Woche 2, Samstag). Unter dem Bild fahren Tageskürzel und «Woche 1» … «Woche 4» mit; in der Übersicht steht nur «Woche 1» … «Woche 4» (siehe «Bild fährt mit»).
 
 ## Raster (aus dem Selbstexperiment)
 
@@ -150,9 +150,19 @@ Gestaltung: Bildsprache des Figma-Prototyps und des Films aus dem Selbstexperime
 - **Beim Abspielen** wachsen die Symptom-Bänder Tag für Tag, genau im Takt des Klangs: `Tone.Transport` gibt die Zeit vor, p5 zeichnet danach (`getSecondsAtTime` zur gerade hörbaren Zeit – ohne Tone.js-Vorlauf, abzüglich der Ausgabe-Verzögerung des Geräts). Tag *i* belegt die Sekunde *i* und die Spalte *i*; der Ton eines Tages setzt ein, wenn die Spitze in der Mitte des Wechsels vom Vortag ist.
 - **Ruhesäulen** eines Tages erscheinen, wenn dieser Tag erreicht ist.
 - **Kreis an der Spitze** jedes Bandes, in der Farbe des Symptoms (Durchmesser 1,6 × Banddicke, höchstens eine Stufe). Hat ein Symptom am gerade klingenden Tag keinen Wert, gibt es keinen Kreis.
-- **Pause** hält Bild und Klang zusammen an. **Am Ende** stoppt die Wiedergabe, das ganze Bild bleibt stehen (Kreise am letzten Tag). «Abspielen» beginnt dann von vorne mit leerem Raster.
+- **Pause** hält Bild und Klang zusammen an. **Am Ende** stoppt die Wiedergabe, das ganze Bild bleibt stehen (Kreise am letzten Tag; Übersicht siehe «Bild fährt mit»). «Abspielen» beginnt dann von vorne mit leerem Raster.
 - **Bewegung aus** (Schalter «Bewegung» neben «Abspielen»; Startwert folgt `prefers-reduced-motion`): Das ganze Bild ist sofort sichtbar, nur die Kreise springen tageweise mit dem Klang (auf die Mitte des Tages).
 - Zustand in `sound.js` (`window.klang.zustand()`): `gestartet` (seit dem Laden schon abgespielt), `fertig` (am Ende angekommen). p5 zeichnet nur, solange der Klang läuft (`loop`), sonst einmal (`redraw`).
+
+**Bild fährt mit wie im Film (Ergänzung zu Schritt 3, `sketch.js`):**
+
+- **Ausschnitt:** Beim Abspielen ist nur ein Ausschnitt von Tagen sichtbar – unter 700 px Bildbreite 7 Tage (Handy), sonst 14 (`SICHTBARE_TAGE`). Die Spalten und damit die Bänder werden breiter.
+- **Feste Spitze:** Die Spitze mit den Kreisen bleibt an einer festen Stelle, `spitzePosition` oben in `sketch.js` (Anteil der Bildbreite, Startwert 2/3).
+- **Gleiten:** Das Bild gleitet stetig nach links, im Takt von `Tone.Transport` (keine Sprünge). Vergangenes verschwindet am linken Rand, rechts der Spitze ist das leere Raster zu sehen. Das Punktraster fährt mit.
+- **Beschriftung:** Tageskürzel (Mo … So) und «Woche 1» … fahren mit (HTML unter dem Bild, pro Bild neu ausgerichtet). Die Wochen-Beschriftung bleibt am linken Rand stehen, solange ihre Woche sichtbar ist.
+- **Pause** hält auch das Gleiten an.
+- **Ende:** Das Bild zoomt sanft heraus (`ZOOM_DAUER` 1,8 s) auf die Übersicht aller 4 Wochen und bleibt so stehen. Die Tageskürzel blenden aus, «Woche 1» … rückt mittig unter jede Woche.
+- **Bewegung aus / `prefers-reduced-motion`:** kein Gleiten, kein Zoom – die ganze Übersicht ist sofort sichtbar, nur die Kreise springen tageweise.
 
 **Musik-Einstellungen für Testpersonen:** In Phase 1 wählt die Person pro Symptom nur **Farbe und Instrument**. Tonart, Tonleiter, Umfang und Startoktave sind sinnvoll vorgegeben und nur in einem eingeklappten Bereich «Mehr Klang-Einstellungen» erreichbar. Begriffe auf Deutsch wie im Figma: Tonleiter (Dur, Moll, Melodisch Moll, Harmonisch Moll, Dorisch, Phrygisch, Lydisch, Mixolydisch, Lokrisch), Umfang («2 Oktaven»), Startoktave.
 
