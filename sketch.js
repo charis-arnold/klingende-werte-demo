@@ -14,7 +14,8 @@
 //
 // Bild fährt mit wie im Film: Sichtbar ist ein Ausschnitt von Tagen; die Spitze der
 // Bänder bleibt an einer festen Stelle (spitzePosition), das Bild gleitet stetig nach links.
-// Am Ende zoomt es sanft auf die Übersicht aller Tage heraus und bleibt so stehen.
+// Am Ende bleibt es genau so stehen, im gleichen Massstab (kein Herauszoomen).
+// Die Übersicht aller Tage gibt es nur bei Bewegung aus (dort fährt nichts mit).
 
 // Stelle der Spitze der Bänder beim Mitfahren, als Anteil der Bildbreite (0 = links, 1 = rechts)
 let spitzePosition = 2 / 3;
@@ -22,8 +23,6 @@ let spitzePosition = 2 / 3;
 // Sichtbare Tage beim Mitfahren: auf dem Handy etwa eine Woche, auf grossen Bildschirmen zwei
 const SICHTBARE_TAGE = { handy: 7, gross: 14, grenzeBreite: 700 };
 
-// Herauszoomen auf die Übersicht am Ende (Millisekunden)
-const ZOOM_DAUER = 1800;
 
 const STUFEN = 6;
 
@@ -54,7 +53,6 @@ const BILD = {
 let leinwand;
 let ebenenSpeicher = null;
 let bewegung = true;   // Bewegung an/aus, Startwert in setup() nach prefers-reduced-motion
-let zoomBeginn = null;  // millis() beim Erreichen des Endes; null = nicht am Ende
 
 // ---------- Aufbau ----------
 
@@ -100,23 +98,9 @@ function bewegungEinrichten() {
 function klangVerbinden() {
   if (!window.klang) return;
   window.klang.beobachten(z => {
-    if (z.fertig && zoomBeginn === null) zoomBeginn = millis();   // Ende erreicht: herauszoomen
-    if (!z.fertig) zoomBeginn = null;
-    if (z.laeuft || zoomLaeuft()) loop();
+    if (z.laeuft) loop();
     else { noLoop(); redraw(); }
   });
-}
-
-// 0 = Ausschnitt (fährt mit), 1 = Übersicht aller Tage
-function zoomStand() {
-  if (!bewegung) return 1;
-  if (zoomBeginn === null) return 0;
-  const t = Math.min(1, (millis() - zoomBeginn) / ZOOM_DAUER);
-  return t * t * (3 - 2 * t);   // sanft beginnen und enden
-}
-
-function zoomLaeuft() {
-  return bewegung && zoomBeginn !== null && millis() - zoomBeginn < ZOOM_DAUER;
 }
 
 // Wie weit die Wiedergabe ist, in Tagen (0 … Anzahl Tage), nach der Transport-Zeit.
@@ -151,11 +135,10 @@ function draw() {
 
   const p = fortschritt();
   const tage = beispielwoche.length;
-  const f = flaeche(p === null ? 0 : p, zoomStand());
+  const f = flaeche(p === null ? 0 : p, !bewegung);
   punktraster(f);
   const klingt = klingenderTag(p);
   beschriftungAusrichten(f, klingt);
-  if (zoomBeginn !== null && !zoomLaeuft() && !(window.klang && window.klang.zustand().laeuft)) noLoop();
 
   if (bewegung && p === null) {   // vor dem ersten Abspielen: nur das Raster
     mitternachtslinie(f);
@@ -206,29 +189,26 @@ function sichtbareTage() {
 }
 
 // Gemeinsame Zeichenfläche für beide Y-Achsen.
-// p: Fortschritt in Tagen; zoom: 0 = Ausschnitt, der mitfährt; 1 = Übersicht aller Tage.
+// p: Fortschritt in Tagen; uebersicht: false = Ausschnitt, der mitfährt (Bewegung an),
+// true = alle Tage auf der ganzen Breite (Bewegung aus).
 // versatz: x-Position des Anfangs von Tag 0 auf der Leinwand.
-function flaeche(p = 0, zoom = 1) {
+function flaeche(p = 0, uebersicht = true) {
   const links = rand();
   const rechts = width - rand();
   const oben = BILD.innenRand;
   const unten = height - BILD.innenRand;
-  // Ausschnitt: breitere Spalten, Spitze fest bei spitzePosition
-  const spalteFahrt = (rechts - links) / sichtbareTage();
-  const versatzFahrt = width * spitzePosition - p * spalteFahrt;
-  // Übersicht: alle Tage auf der ganzen Breite
-  const spalteGanz = (rechts - links) / beispielwoche.length;
-  const versatzGanz = links;
-  const spalte = lerp(spalteFahrt, spalteGanz, zoom);
-  const versatz = lerp(versatzFahrt, versatzGanz, zoom);
+  // Übersicht: alle Tage auf der ganzen Breite.
+  // Ausschnitt: breitere Spalten, Spitze fest bei spitzePosition – auch am Ende.
+  const spalte = (rechts - links) / (uebersicht ? beispielwoche.length : sichtbareTage());
+  const versatz = uebersicht ? links : width * spitzePosition - p * spalte;
   const stufe = (unten - oben) / STUFEN;
   const dicke = Math.min(stufe * BILD.bandAnteil, spalte * BILD.bandMaxSpalte);
   return {
     links, rechts, oben, unten,
     mitte: (oben + unten) / 2,
-    spalte, stufe, versatz, zoom,
+    spalte, stufe, versatz, uebersicht,
     // Punktraster fährt beim Mitfahren mit; in der Übersicht steht es
-    rasterVersatz: (1 - zoom) * (versatzFahrt - links),
+    rasterVersatz: uebersicht ? 0 : versatz - links,
     dicke,
     plateauHalb: (spalte * BILD.plateauAnteil) / 2
   };
@@ -515,24 +495,19 @@ function tageAufbauen() {
 // klingt: Tag, der gerade klingt (nur bei Bewegung aus) – seine Beschriftung ist fett
 // und auch in der Übersicht sichtbar, wo die übrigen Tageskürzel ausgeblendet sind.
 function beschriftungAusrichten(f, klingt = null) {
-  const z = f.zoom;
   tagEtiketten.forEach((li, i) => {
     li.style.transform = `translateX(${tagX(i, f).toFixed(1)}px) translateX(-50%)`;
-    li.style.opacity = i === klingt ? "1" : String(1 - z);
+    li.style.opacity = (!f.uebersicht || i === klingt) ? "1" : "0";
     li.classList.toggle("klingt", i === klingt);
   });
-  // Mit Bewegung rücken die Wochen in der Übersicht in die freie obere Zeile;
-  // ohne Bewegung bleibt die obere Zeile für den klingenden Tag.
-  const hoch = bewegung ? z : 0;
   wochenEtiketten.forEach((li, w) => {
     const anfang = f.versatz + w * 7 * f.spalte;
     const ende = f.versatz + Math.min(beispielwoche.length, (w + 1) * 7) * f.spalte;
-    // Ausschnitt: am Wochenanfang, bleibt am linken Rand stehen, solange die Woche sichtbar ist
     const breite = li._breite || (li._breite = li.offsetWidth);   // einmal messen
-    const xFahrt = Math.min(Math.max(anfang, f.links), ende - breite);
-    // Übersicht: mittig unter der Woche
-    const xGanz = (anfang + ende) / 2 - breite / 2;
-    li.style.transform = `translateX(${lerp(xFahrt, xGanz, z).toFixed(1)}px) translateY(${(-hoch * 100).toFixed(1)}%)`;
+    const x = f.uebersicht
+      ? (anfang + ende) / 2 - breite / 2                          // Übersicht: mittig unter der Woche
+      : Math.min(Math.max(anfang, f.links), ende - breite);      // Ausschnitt: bleibt am linken Rand stehen, solange die Woche sichtbar ist
+    li.style.transform = `translateX(${x.toFixed(1)}px)`;
   });
 }
 
