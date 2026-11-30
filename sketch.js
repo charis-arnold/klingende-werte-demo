@@ -117,7 +117,6 @@ function zoomStand() {
 function zoomLaeuft() {
   return bewegung && zoomBeginn !== null && millis() - zoomBeginn < ZOOM_DAUER;
 }
-}
 
 // Wie weit die Wiedergabe ist, in Tagen (0 … Anzahl Tage), nach der Transport-Zeit.
 // null = noch nie abgespielt. Gemessen an dem, was gerade zu hören ist
