@@ -4,7 +4,12 @@
 //   primäre Y-Achse: 6 Stufen der Symptome
 //   sekundäre Y-Achse: Uhrzeit für die Ruhezeiten, Mitternacht in der Mitte
 // Stufen- und Uhrzeit-Zahlen sind nur Konstruktionshilfe und werden nie angezeigt.
-// Abspielkopf und Synchronisation mit sound.js folgen in Schritt 3.
+//
+// Schritt 3: Das Bild entsteht beim Abspielen, im Takt des Klangs.
+//   Tone.Transport gibt die Zeit vor (window.klang aus sound.js), p5 zeichnet danach.
+//   Vor dem ersten Abspielen: nur das Raster. Am Ende bleibt das ganze Bild stehen.
+//   Bewegung aus (Startwert: prefers-reduced-motion): ganzes Bild sofort,
+//   nur die Kreise springen tageweise mit dem Klang.
 
 const STUFEN = 6;
 
@@ -24,7 +29,8 @@ const BILD = {
   bandAnteil: 0.72,         // Banddicke relativ zur Stufenhöhe
   bandMaxSpalte: 0.68,      // … aber nie dicker als dieser Anteil der Tagesspalte
   plateauAnteil: 0.45,      // waagrechtes Stück pro Tag, relativ zur Tagesspalte
-  kopfKreisAnteil: 1.0,     // Kreis am Abspielkopf (Schritt 3), relativ zur Stufenhöhe
+  kopfKreisAnteil: 1.6,     // Kreis an der Spitze des Bandes, relativ zur Banddicke …
+  kopfKreisMax: 1.0,        // … aber höchstens so gross wie eine Stufe
 
   ruheFarbe: ruheFarbe.farbe,   // aus data.js
   ruheBreiteAnteil: 0.17,   // Säulenbreite relativ zur Tagesspalte
@@ -33,6 +39,7 @@ const BILD = {
 
 let leinwand;
 let ebenenSpeicher = null;
+let bewegung = true;   // Bewegung an/aus, Startwert in setup() nach prefers-reduced-motion
 
 // ---------- Aufbau ----------
 
@@ -56,9 +63,49 @@ function setup() {
   leinwand.elt.setAttribute("role", "img");
   leinwand.elt.setAttribute("aria-label", beschreibung());
   pixelDensity(Math.min(2, window.devicePixelRatio || 1));
-  noLoop();   // ruhendes Bild
+  noLoop();   // gezeichnet wird nur, solange der Klang läuft (siehe klangVerbinden)
   tageAufbauen();
   legendeAufbauen();
+  bewegungEinrichten();
+  klangVerbinden();
+}
+
+// Bewegung an/aus – Startwert folgt prefers-reduced-motion
+function bewegungEinrichten() {
+  const schalter = document.getElementById("bewegung");
+  bewegung = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  schalter.checked = bewegung;
+  schalter.addEventListener("change", () => {
+    bewegung = schalter.checked;
+    redraw();
+  });
+}
+
+// Solange der Klang läuft, jedes Bild neu zeichnen; sonst einmal (Pause, Ende)
+function klangVerbinden() {
+  if (!window.klang) return;
+  window.klang.beobachten(z => {
+    if (z.laeuft) loop();
+    else { noLoop(); redraw(); }
+  });
+}
+
+// Wie weit die Wiedergabe ist, in Tagen (0 … Anzahl Tage), nach der Transport-Zeit.
+// null = noch nie abgespielt. Gemessen an dem, was gerade zu hören ist
+// (ohne Tone.js-Vorlauf, abzüglich der Ausgabe-Verzögerung des Geräts).
+function fortschritt() {
+  const k = window.klang;
+  if (!k) return null;
+  const z = k.zustand();
+  const tage = beispielwoche.length;
+  if (z.fertig) return tage;
+  if (!z.gestartet) return null;
+  const t = k.transport;
+  if (t.state === "stopped") return 0;
+  const ctx = Tone.getContext().rawContext;
+  const verzoegerung = ctx.outputLatency || ctx.baseLatency || 0;
+  const sekunden = t.getSecondsAtTime(Tone.immediate() - verzoegerung);
+  return Math.max(0, Math.min(tage, sekunden / k.sekundenProTag));
 }
 
 function windowResized() {
@@ -76,7 +123,18 @@ function draw() {
 
   const f = flaeche();
   punktraster(f);
-  ruhezeitenZeichnen(f);
+
+  const p = fortschritt();
+  const tage = beispielwoche.length;
+  if (bewegung && p === null) {   // vor dem ersten Abspielen: nur das Raster
+    mitternachtslinie(f);
+    return;
+  }
+  // Mit Bewegung wächst das Bild bis zur Spitze; ohne Bewegung ist alles sichtbar.
+  const bisTag = bewegung ? Math.min(tage - 1, Math.floor(p)) : tage - 1;
+  const bisX = bewegung ? f.links + p * f.spalte : Infinity;
+
+  ruhezeitenZeichnen(f, bisTag);
   mitternachtslinie(f);
 
   // Jedes Symptom zuerst einzeln zeichnen (ohne Selbst-Überlagerung),
@@ -84,7 +142,8 @@ function draw() {
   for (const s of symptome) {
     const ebene = symptomEbene();
     ebene.clear();
-    symptomZeichnen(ebene, s, f);
+    symptomZeichnen(ebene, s, f, bisX);
+    if (p !== null) spitzeZeichnen(ebene, s, f, p);
     blendMode(MULTIPLY);
     image(ebene, 0, 0, width, height);
     blendMode(BLEND);
@@ -99,12 +158,14 @@ function flaeche() {
   const unten = height - BILD.innenRand;
   const spalte = (rechts - links) / beispielwoche.length;
   const stufe = (unten - oben) / STUFEN;
+  const dicke = Math.min(stufe * BILD.bandAnteil, spalte * BILD.bandMaxSpalte);
   return {
     links, rechts, oben, unten,
     mitte: (oben + unten) / 2,
     spalte, stufe,
-    dicke: Math.min(stufe * BILD.bandAnteil, spalte * BILD.bandMaxSpalte),
-    kopfKreis: stufe * BILD.kopfKreisAnteil   // erst ab Schritt 3 gezeichnet
+    dicke,
+    kopfKreis: Math.min(stufe * BILD.kopfKreisMax, dicke * BILD.kopfKreisAnteil),
+    plateauHalb: (spalte * BILD.plateauAnteil) / 2
   };
 }
 
@@ -151,13 +212,13 @@ function mitternachtslinie(f) {
   line(f.links, f.mitte, f.rechts, f.mitte);
 }
 
-// Ruhezeiten: senkrechte gelbe Säulen mit runden Enden
-function ruhezeitenZeichnen(f) {
+// Ruhezeiten: senkrechte gelbe Säulen mit runden Enden – bis und mit Tag bisTag
+function ruhezeitenZeichnen(f, bisTag) {
   stroke(BILD.ruheFarbe);
   strokeCap(ROUND);
   strokeWeight(Math.max(5, f.spalte * BILD.ruheBreiteAnteil));
   beispielwoche.forEach((t, i) => {
-    if (!t.ruhe) return;
+    if (!t.ruhe || i > bisTag) return;
     const x = tagX(i, f);
     for (const [von, bis] of [...(t.ruhe.nacht || []), ...(t.ruhe.tag || [])]) {
       for (const [a, b] of ruheStuecke(von, bis)) {
@@ -189,11 +250,19 @@ function symptomEbene() {
   return ebenenSpeicher;
 }
 
+// Wert eines Symptoms an einem Tag; null = nicht eingetragen
+function wertAm(s, i) {
+  const t = beispielwoche[i];
+  const w = t ? t.symptome[s.id] : null;
+  return w === undefined ? null : w;
+}
+
 // Symptom: glattes, breites Band. Pro Tag ein waagrechtes Stück auf der Stufe,
 // dazwischen ein schräger Wechsel zum nächsten Tag. Kein Kreis pro Tag –
-// ein Kreis erscheint später nur am Abspielkopf.
-function symptomZeichnen(g, s, f) {
-  const halb = (f.spalte * BILD.plateauAnteil) / 2;
+// ein Kreis sitzt nur an der Spitze (spitzeZeichnen).
+// bisX: Das Band ist nur bis hierher gewachsen (Infinity = ganz).
+function symptomZeichnen(g, s, f, bisX = Infinity) {
+  const halb = f.plateauHalb;
 
   // Zusammenhängende Abschnitte eingetragener Tage; fehlender Wert = Lücke
   const abschnitte = [];
@@ -211,10 +280,12 @@ function symptomZeichnen(g, s, f) {
   });
   if (aktuell.length) abschnitte.push(aktuell);
 
+  const gewachsen = abschnitte.map(punkte => abschneiden(punkte, bisX)).filter(p => p.length > 1);
+
   // Einzelne Stücke mit runden Enden statt eines Pfads: Bei steilen Wechseln
   // erzeugt der Canvas-Pfad sonst innen eine weisse Kerbe. Da jedes Symptom
   // auf eigener Ebene in einer Deckfarbe liegt, bleiben die Überlappungen unsichtbar.
-  for (const punkte of abschnitte) {
+  for (const punkte of gewachsen) {
     g.push();
     g.stroke(s.farbe);
     g.strokeWeight(f.dicke);
@@ -230,6 +301,64 @@ function symptomZeichnen(g, s, f) {
     innenwinkelSchliessen(g, punkte, f.dicke, s.farbe);
     g.pop();
   }
+}
+
+// Punkte bis zur Stelle bisX; das letzte Stück endet dort (auf der Linie dazwischen).
+// Ein abgeschnittener Punkt belegt denselben Platz in der Liste wie der ganze –
+// so bleibt die Paarung Anfang/Ende pro Tag für innenwinkelSchliessen erhalten.
+function abschneiden(punkte, bisX) {
+  const ergebnis = [];
+  for (let k = 0; k < punkte.length; k++) {
+    const [x, y] = punkte[k];
+    if (x <= bisX) { ergebnis.push(punkte[k]); continue; }
+    if (k > 0 && bisX > punkte[k - 1][0]) {
+      const [qx, qy] = punkte[k - 1];
+      const a = (bisX - qx) / (x - qx);
+      ergebnis.push([bisX, qy + a * (y - qy)]);
+    }
+    break;
+  }
+  return ergebnis;
+}
+
+// Kreis in der Farbe des Symptoms an der Spitze des Bandes, für den Tag,
+// der gerade klingt. Kein Wert an diesem Tag → kein Kreis.
+// Mit Bewegung folgt der Kreis der Spitze; ohne Bewegung springt er tageweise.
+function spitzeZeichnen(g, s, f, p) {
+  const tage = beispielwoche.length;
+  const i = Math.min(tage - 1, Math.floor(p));
+  const w = wertAm(s, i);
+  if (w === null) return;
+  const y = yStufe(stufeVonWert(w), f);
+  let x = tagX(i, f);
+  let ySpitze = y;
+
+  if (bewegung) {
+    const anfang = x - f.plateauHalb;
+    const ende = x + f.plateauHalb;
+    const vorher = wertAm(s, i - 1);
+    const nachher = i + 1 < tage ? wertAm(s, i + 1) : null;
+    x = f.links + p * f.spalte;
+    if (vorher === null) x = Math.max(x, anfang);   // Band beginnt erst hier
+    if (nachher === null) x = Math.min(x, ende);    // Band endet hier
+    if (x < anfang) {
+      // noch auf dem Wechsel vom Vortag her
+      const xv = tagX(i - 1, f) + f.plateauHalb;
+      const yv = yStufe(stufeVonWert(vorher), f);
+      ySpitze = yv + ((x - xv) / (anfang - xv)) * (y - yv);
+    } else if (x > ende) {
+      // schon auf dem Wechsel zum nächsten Tag
+      const xn = tagX(i + 1, f) - f.plateauHalb;
+      const yn = yStufe(stufeVonWert(nachher), f);
+      ySpitze = y + ((x - ende) / (xn - ende)) * (yn - y);
+    }
+  }
+
+  g.push();
+  g.noStroke();
+  g.fill(s.farbe);
+  g.circle(x, ySpitze, f.kopfKreis);
+  g.pop();
 }
 
 // Bei Tal oder Gipfel (beide Nachbartage auf derselben Seite) ist das waagrechte

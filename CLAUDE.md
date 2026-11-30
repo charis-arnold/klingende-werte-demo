@@ -134,7 +134,7 @@ Zeitachse: **1 Tag = 1 Sekunde, fest** (Entscheidung 23.11.2026, wie TwoTone im 
 
 | Daten | Bild (p5.js) | Klang (Tone.js) |
 |---|---|---|
-| Symptom-Wert | Position auf der Spur; dicke, runde Linie in der gewählten Farbe, Kreis pro Tag | Tonhöhe innerhalb der gewählten Tonleiter, in 6 Stufen (wie die 6 Segmente der Figma-Säule) |
+| Symptom-Wert | Position auf der Spur; dicke, runde Linie in der gewählten Farbe, Kreis an der Spitze (Tag, der gerade klingt) | Tonhöhe innerhalb der gewählten Tonleiter, in 6 Stufen (wie die 6 Segmente der Figma-Säule) |
 | Symptom-Einstellungen | Farbe | Instrument, Tonart, Tonleiter, Umfang, Startoktave |
 | Fehlender Wert (`null`) | Lücke in der Linie | Stille für dieses Symptom |
 | Beschwerden | Piktogramm-Form aus Figma (Welle, Doppellinie, Strichlinie …) am Tag | – |
@@ -143,6 +143,16 @@ Zeitachse: **1 Tag = 1 Sekunde, fest** (Entscheidung 23.11.2026, wie TwoTone im 
 | Ruhezeiten (Erholungsphasen) | senkrechte gelbe Säulen mit runden Enden, positioniert nach Uhrzeit auf der sekundären Y-Achse (siehe «Raster») | – |
 
 Gestaltung: Bildsprache des Figma-Prototyps und des Films aus dem Selbstexperiment (https://vimeo.com/1117098859) – dicke Linien mit runden Enden, Kreise, Überlagerungen mit `blendMode(MULTIPLY)`, viel Weissraum, Punktraster im Hintergrund. Symptome als **breite Linien (Bänder) von Tag zu Tag**, die die ganze Höhe nutzen und sich überlagern – nicht wie ein dünnes Liniendiagramm. Ruhezeiten als senkrechte gelbe Säulen dahinter. Beschwerden / Ereignisse / Medikamente als kleinere Zeichen in eigenen Zeilen oben und unten (wie im Film). Eine einzige Schrift für alle Beschriftungen.
+
+**Bild entsteht mit dem Klang (umgesetzt in Schritt 3, `sketch.js`):** wie im Film aus dem Selbstexperiment.
+
+- **Vor dem ersten Abspielen** ist nur das Punktraster zu sehen (mit der feinen Mitternachtslinie).
+- **Beim Abspielen** wachsen die Symptom-Bänder Tag für Tag, genau im Takt des Klangs: `Tone.Transport` gibt die Zeit vor, p5 zeichnet danach (`getSecondsAtTime` zur gerade hörbaren Zeit – ohne Tone.js-Vorlauf, abzüglich der Ausgabe-Verzögerung des Geräts). Tag *i* belegt die Sekunde *i* und die Spalte *i*; der Ton eines Tages setzt ein, wenn die Spitze in der Mitte des Wechsels vom Vortag ist.
+- **Ruhesäulen** eines Tages erscheinen, wenn dieser Tag erreicht ist.
+- **Kreis an der Spitze** jedes Bandes, in der Farbe des Symptoms (Durchmesser 1,6 × Banddicke, höchstens eine Stufe). Hat ein Symptom am gerade klingenden Tag keinen Wert, gibt es keinen Kreis.
+- **Pause** hält Bild und Klang zusammen an. **Am Ende** stoppt die Wiedergabe, das ganze Bild bleibt stehen (Kreise am letzten Tag). «Abspielen» beginnt dann von vorne mit leerem Raster.
+- **Bewegung aus** (Schalter «Bewegung» neben «Abspielen»; Startwert folgt `prefers-reduced-motion`): Das ganze Bild ist sofort sichtbar, nur die Kreise springen tageweise mit dem Klang (auf die Mitte des Tages).
+- Zustand in `sound.js` (`window.klang.zustand()`): `gestartet` (seit dem Laden schon abgespielt), `fertig` (am Ende angekommen). p5 zeichnet nur, solange der Klang läuft (`loop`), sonst einmal (`redraw`).
 
 **Musik-Einstellungen für Testpersonen:** In Phase 1 wählt die Person pro Symptom nur **Farbe und Instrument**. Tonart, Tonleiter, Umfang und Startoktave sind sinnvoll vorgegeben und nur in einem eingeklappten Bereich «Mehr Klang-Einstellungen» erreichbar. Begriffe auf Deutsch wie im Figma: Tonleiter (Dur, Moll, Melodisch Moll, Harmonisch Moll, Dorisch, Phrygisch, Lydisch, Mixolydisch, Lokrisch), Umfang («2 Oktaven»), Startoktave.
 
@@ -177,7 +187,7 @@ Bedienelemente (immer sichtbar, gross):
 
 - **Abspielen / Pause** (auch Leertaste)
 - **Klang an / aus** – Bild läuft weiter ohne Ton
-- **Bewegung an / aus** – ohne Bewegung zeigt die Demo das ruhende Gesamtbild, der Abspielkopf springt nur tageweise. Startwert folgt `prefers-reduced-motion`.
+- **Bewegung an / aus** – ohne Bewegung zeigt die Demo das ruhende Gesamtbild, nur die Kreise springen tageweise. Startwert folgt `prefers-reduced-motion`. *(umgesetzt in Schritt 3)*
 - **Von vorne**
 
 ## Barrierefreiheit (WCAG 2.2 AA)
@@ -191,8 +201,8 @@ Bedienelemente (immer sichtbar, gross):
 ## Schritte
 
 1. **Gerüst:** Ordner, `index.html`, Bibliotheken laden, Beispielwoche, ruhendes Bild der Symptome zeichnen.
-2. **Klang:** ein Instrument pro Symptom, Tonleiter-Quantisierung (Tonleitern als Halbtonschritte aus TwoTones `scales.js`, keine Zusatzbibliothek), eine Woche abspielen. *Umgesetzt:* `sound.js`, Abspielen/Pause (auch Leertaste), 1 Tag = 1 s, nach dem letzten Tag zurück an den Anfang. Klang an TwoTone angeglichen (siehe «Klang wie TwoTone»). Vorübergehend: Knopf «Als WAV speichern» (`wav-export.js`) zum Vergleich – vor den Tests entfernen. Offen: Violine, «Klang an/aus», «Von vorne», Abspielkopf (Schritt 3).
-3. **Synchron:** `Tone.Transport` steuert, p5 zeichnet den Abspielkopf nach der Transport-Zeit. Play/Pause/Von vorne.
+2. **Klang:** ein Instrument pro Symptom, Tonleiter-Quantisierung (Tonleitern als Halbtonschritte aus TwoTones `scales.js`, keine Zusatzbibliothek), eine Woche abspielen. *Umgesetzt:* `sound.js`, Abspielen/Pause (auch Leertaste), 1 Tag = 1 s, nach dem letzten Tag zurück an den Anfang. Klang an TwoTone angeglichen (siehe «Klang wie TwoTone»). Vorübergehend: Knopf «Als WAV speichern» (`wav-export.js`) zum Vergleich – vor den Tests entfernen. Offen: Violine, «Klang an/aus», «Von vorne».
+3. **Synchron:** `Tone.Transport` steuert, p5 zeichnet nach der Transport-Zeit. *Umgesetzt:* Das Bild entsteht beim Abspielen (siehe «Bild entsteht mit dem Klang»), Schalter «Bewegung». Offen: «Klang an/aus», «Von vorne» (Schritt 6).
 4. **Zeichen-Ebene (nur Bild):** Beschwerden, Ereignisse, Medikamente, Ruhezeiten.
 5. **Selbst setzen:** Symptome wählen, Regler, Tages-Auswahl, Farb- und Instrumentwahl, «Mehr Klang-Einstellungen».
 6. **Abschaltbar und barrierefrei:** Klang aus, Bewegung aus, Tastatur, Kontraste prüfen.

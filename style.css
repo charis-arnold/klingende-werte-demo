@@ -152,6 +152,11 @@ h1 {
   background: transparent;
 }
 
+.bedienung .schalter {
+  margin-bottom: 0;
+  color: var(--text);
+}
+
 .klang-status {
   margin: 0;
   color: var(--text-leise);

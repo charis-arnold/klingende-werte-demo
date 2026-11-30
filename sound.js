@@ -259,15 +259,18 @@ const WOCHE = beispielwoche.length * SEKUNDEN_PRO_TAG;
 beispielwoche.forEach((_, i) => {
   transport.schedule(zeit => tagSpielen(i, zeit), i * SEKUNDEN_PRO_TAG);
 });
-// Nach dem letzten Tag: zurück an den Anfang, bereit für das nächste Abspielen
+// Nach dem letzten Tag: Wiedergabe stoppt, das ganze Bild bleibt stehen (fertig).
+// Der Transport steht wieder am Anfang – «Abspielen» beginnt von vorne.
 transport.schedule(zeit => {
   Tone.getDraw().schedule(() => {
     transport.stop();
-    zustandSetzen({ laeuft: false });
+    zustandSetzen({ laeuft: false, fertig: true });
   }, zeit);
 }, WOCHE + 0.3);
 
-const zustand = { laeuft: false, geladen: false, wieTwoTone: false };
+// gestartet: seit dem Laden schon einmal abgespielt (vorher zeigt das Bild nur das Raster)
+// fertig: am Ende angekommen (das Bild bleibt ganz stehen)
+const zustand = { laeuft: false, geladen: false, wieTwoTone: false, gestartet: false, fertig: false };
 const beobachter = new Set();
 
 function zustandSetzen(neu) {
@@ -290,7 +293,7 @@ async function abspielen() {
   const jetzt = Tone.now() + 0.05;
   transport.start(jetzt);
   if (mitten) tagSpielen(tag, jetzt, rest);
-  zustandSetzen({ laeuft: true, laedt: false });
+  zustandSetzen({ laeuft: true, laedt: false, gestartet: true, fertig: false });
 }
 
 function pause() {
@@ -344,7 +347,7 @@ bereit.catch(e => {
 // Für den vorübergehenden WAV-Export (wav-export.js)
 export { noteFuer, anschlagen, bereit, SEKUNDEN_PRO_TAG };
 
-// Für Schritt 3 (Abspielkopf im Bild)
+// Für sketch.js: Das Bild folgt der Transport-Zeit
 window.klang = {
   abspielen, pause, umschalten, transport,
   sekundenProTag: SEKUNDEN_PRO_TAG,
